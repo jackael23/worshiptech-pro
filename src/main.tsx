@@ -18,8 +18,16 @@ const isStage = params.get('output') === 'stage';
 const isRemote = params.has('remote');
 // 2026-11-05 (Jarvis): tells the local server this laptop page is open; when every page
 // is closed the server stops by itself (see registerAutoStop in server.ts). Phones skip it.
-// Without the local server (e.g. Firebase Hosting) the request fails once and stops.
-if (!isRemote && typeof EventSource !== 'undefined') new EventSource('/api/app/presence');
+// 2026-12-02 (Jarvis): ask /api/health first — on Firebase Hosting it is index.html (no local
+// server) and with AUTO_STOP=0 there is no presence route, so no EventSource (no console error).
+if (!isRemote && typeof EventSource !== 'undefined') {
+  fetch('/api/health')
+    .then((r) => (r.ok && (r.headers.get('content-type') || '').includes('json') ? r.json() : null))
+    .then((h) => {
+      if (h && h.autoStop) new EventSource('/api/app/presence');
+    })
+    .catch(() => undefined);
+}
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

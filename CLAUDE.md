@@ -31,7 +31,7 @@ Keep this file up to date as work progresses (see "Progress log" at the bottom).
 
 - `npm run dev` — Express + Vite on http://localhost:3000
 - `npm run lint` — `tsc --noEmit` (the only automated check; there is no test suite)
-- `npm run build` / `NODE_ENV=production npm start`
+- `npm run build` / `npm start` (2026-12-02: `dist/server.cjs` defaults to production when NODE_ENV is unset)
 
 ## Layout
 
@@ -41,7 +41,8 @@ Keep this file up to date as work progresses (see "Progress log" at the bottom).
 - `deploy/` + `Dockerfile` — hosted server (app + CouchDB + Caddy) on one VPS
 - `authServer.ts` — account routes (sign-up, config)
 - `billingServer.ts` — PayMongo: checkout, webhook, confirm, hourly expiry sweep
-- `server.ts` — Express: `/api/health`, `/api/app/presence` (auto-stop); `/api/chat` removed 2026-11-17
+- `server.ts` — Express: `/api/health` (+ `autoStop`), `/api/app/presence` (auto-stop; main.tsx opens it only when
+  /api/health is JSON with autoStop); unknown `/api/*` = 404 JSON (2026-12-02); `/api/chat` removed 2026-11-17
 - `remoteServer.ts` — phone remote bridge over SSE, PIN login, host routes are localhost-only (`isLocal`)
 - `src/main.tsx` — picks the page by URL: `?output=main` projector, `?output=stage` Stage screen,
   `?remote` phone remote, else `App`. Each is a lazy chunk.
@@ -86,8 +87,8 @@ Firebase Hosting (static, no Express), so the CouchDB account (`/api/auth`) coul
 - `AccountModal.tsx` — one "Mag-sign in gamit ang Google" button (Firebase preloaded when the window
   opens, so the popup is not blocked); shows Account ID with copy button and the end date.
 - `billing.ts` — with no `/api/billing`, shows the price list as "coming" (Basic available, Pro coming).
-  `PlanSection.tsx` tells churches to pay by GCash + send the Account ID; `UPGRADE_CONTACT` (empty) is
-  for Jack's contact line.
+  `PlanSection.tsx` tells churches to pay by GCash + send the Account ID; `UPGRADE_CONTACT` is Jack's
+  contact line (set 2026-12-02).
 - `CouchSyncPanel.tsx` — `CLOUD_SYNC_READY = false`: Pro cloud sync shows "malapit na" (it still needs
   the hosted CouchDB + its cookie). "Sariling CouchDB (advanced)" unchanged.
 - The CouchDB account code (authServer.ts, billingServer.ts, cloudServer.ts, couch helpers in auth.ts)
@@ -125,8 +126,9 @@ enabled in the Firebase Console (Authentication → Sign-in method). Google stay
   has an account (Firebase email-enumeration protection).
 - **Testing switch (2026-11-22, Jack: "testing lang muna"):** `REQUIRE_EMAIL_VERIFICATION = false` in
   firebase.ts → no verification email, no banner, every account goes to the admin list. Password accounts do
-  NOT sync meanwhile (rules need email_verified; panel says "Google account lang"). Set it to `true` before
-  real churches use the app.
+  NOT sync meanwhile (rules need email_verified; panel says "Google account lang").
+  **2026-12-02: back to `true`** (Jack's go, before the pilot); `profiles` rule now also needs `signedIn()`
+  (verified email) — deploy with `firebase deploy --only firestore:rules`.
 - Same email in both: Firebase's default "one account per email". Password account first, then Google with
   the same Gmail → Firebase links it to the same uid (Google is trusted for Gmail). Google first, then sign-up
   with that email → "May account na…" message (use Google, or "Nakalimutan ang password" to add a password).

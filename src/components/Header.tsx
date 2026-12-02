@@ -5,6 +5,9 @@
  *  - The simulated output status moved into the Simulator itself (it isn't a real connection).
  * 2026-11-07 (Mira): the sun/moon toggle became an Appearance button (mode, accent, app background).
  * 2026-11-07 (b): Full screen button (like F11) — Esc or the same button exits.
+ * 2026-12-02 (Jarvis): no more fake "Foldback · NDI" chip — the chips show ON AIR / Standby and the
+ *  real number of open Projector / Stage windows. The EW version + language box is only shown on the
+ *  tabs that use it (Chat, Guides, Shortcuts), not on the Simulator.
  */
 import React, { useEffect, useState } from "react";
 import { EasyWorshipVersion, SupportedLanguage, versionLabel } from "../types";
@@ -55,8 +58,8 @@ interface HeaderProps {
   setActiveTab: (tab: AppTab) => void;
   appearance: Appearance;
   onAppearanceChange: (a: Appearance) => void;
-  /** 2026-11-15: simulated outputs (Simulator tab only) — moved here from the Simulator toolbar, like the mockup. */
-  status?: { onAir: boolean; foldback: boolean; ndi: boolean } | null;
+  /** 2026-11-15: output status (Simulator tab only). 2026-12-02: real counts of open ?output windows. */
+  status?: { onAir: boolean; projectors: number; stages: number } | null;
 }
 
 /** Small clock for the app bar (desktop, Simulator tab). */
@@ -145,20 +148,21 @@ export const Header: React.FC<HeaderProps> = ({ version, setVersion, language, s
         {/* Right controls */}
         <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
           {status && (
-            <div className="hidden items-center gap-2 lg:flex" title="Simulated outputs (hindi totoong koneksyon)">
-              <span className={chipCls}>
+            <div className="hidden items-center gap-2 lg:flex">
+              <span className={chipCls} data-testid="header-onair">
                 <span className={`h-2 w-2 rounded-full ${status.onAir ? "bg-live shadow-[0_0_0_3px_color-mix(in_srgb,var(--c-live)_25%,transparent)]" : "bg-fg-subtle"}`} />
-                Main
+                {status.onAir ? "ON AIR" : "Standby"}
               </span>
-              <span className={chipCls}>
-                <span className={`h-2 w-2 rounded-full ${status.foldback || status.ndi ? "bg-ok" : "bg-fg-subtle"}`} />
-                Foldback · NDI
+              <span className={chipCls} data-testid="header-outputs" title="Mga bukas na Projector / Stage window (Output)">
+                <span className={`h-2 w-2 rounded-full ${status.projectors + status.stages > 0 ? "bg-ok" : "bg-fg-subtle"}`} />
+                Projector {status.projectors} · Stage {status.stages}
               </span>
               <StatusClock />
             </div>
           )}
-          {/* EW version + language in one box (two real dropdowns) */}
-          <div className="flex items-center rounded-md border border-line bg-surface-2">
+          {/* EW version + language in one box (two real dropdowns) — 2026-12-02: not on the Simulator */}
+          {activeTab !== "simulator" && (
+          <div className="flex items-center rounded-md border border-line bg-surface-2" data-testid="header-version-language">
           <label className="sr-only" htmlFor="ew-version">
             Software version
           </label>
@@ -181,6 +185,7 @@ export const Header: React.FC<HeaderProps> = ({ version, setVersion, language, s
             ))}
           </select>
           </div>
+          )}
           {fs.supported && (
             <button
               type="button"

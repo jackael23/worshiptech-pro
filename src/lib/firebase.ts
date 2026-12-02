@@ -101,11 +101,12 @@ export async function googleSignIn(): Promise<User> {
 
 /**
  * 2026-11-22 (Mira, Jack: "testing lang muna"): false = no verification email is sent and the app does
- * not ask for one. Turn it back to true before real churches use the app. NOTE: the Firestore rules still
- * need a verified email for sync (signedIn()), so password accounts do not sync while this is false;
- * Google accounts are always verified.
+ * not ask for one. NOTE: the Firestore rules need a verified email for sync (signedIn()) and for the
+ * admin list (profiles); Google accounts are always verified.
+ * 2026-12-02 (Jarvis, go ni Jack): back to true before the pilot — an unverified email+password account
+ * could use someone else's address and show up in the admin list.
  */
-export const REQUIRE_EMAIL_VERIFICATION = false;
+export const REQUIRE_EMAIL_VERIFICATION = true;
 
 /** Creates an email + password account (and sends the verification email when it is required). Throws Firebase's error. */
 export async function emailSignUp(email: string, password: string): Promise<User> {

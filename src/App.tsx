@@ -54,21 +54,22 @@ export default function App() {
     saveAppearance(appearance, resolvedMode);
   }, [appearance, resolvedMode]);
 
+  // 2026-12-02 (Jarvis): opens in Standby (nothing on air). It used to open with a demo slide
+  // "ON AIR", which looked real in a church. Go Live (or the phone's Next) puts a slide on air.
   const [liveState, setLiveState] = useState<LiveState>({
-    isLive: true,
+    isLive: false,
     isBlackout: false,
     isClearText: false,
     isLogo: false,
-    activeScheduleItemId: "sched-2",
-    // 2026-10-29 (Jarvis): was 0, but the text below is slide #2 (index 1) — the phone remote's
-    // Next/Prev step from this index, so the first Next looked like it did nothing.
-    activeSlideIndex: 1,
-    currentSlideLabel: SAMPLE_SONGS[0].slides[1].label,
-    currentSlideText: SAMPLE_SONGS[0].slides[1].text,
-    nextSlideText: SAMPLE_SONGS[0].slides[2].text,
+    activeScheduleItemId: null,
+    activeSlideIndex: 0,
+    currentSlideLabel: "",
+    currentSlideText: "",
+    nextSlideText: undefined,
     backgroundMediaUrl: SAMPLE_SONGS[0].defaultBackground,
-    ndiActive: true,
-    foldbackEnabled: true,
+    // 2026-12-02: no real Foldback / NDI output exists, so these stay off (the header no longer shows them)
+    ndiActive: false,
+    foldbackEnabled: false,
     nurseryAlertText: "",
     nurseryAlertActive: false,
   });
@@ -163,7 +164,7 @@ export default function App() {
         setActiveTab={setActiveTab}
         appearance={appearance}
         onAppearanceChange={setAppearance}
-        status={activeTab === "simulator" ? { onAir: liveState.isLive && !liveState.isBlackout, foldback: !!liveState.foldbackEnabled, ndi: !!liveState.ndiActive } : null}
+        status={activeTab === "simulator" ? { onAir: liveState.isLive && !liveState.isBlackout, projectors: outputCount, stages: stageCount } : null}
       />
 
       <main className="flex-1 min-h-0 overflow-y-auto w-full">

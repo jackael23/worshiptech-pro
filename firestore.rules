@@ -87,10 +87,10 @@ service cloud.firestore {
     }
 
     // 2026-11-22 (Mira): who has an account, for the admin list. Each user writes only their own.
+    // 2026-12-02 (Jarvis): only a verified email (signedIn()), so nobody can list someone else's address.
     match /profiles/{uid} {
       allow read: if request.auth != null && (request.auth.uid == uid || isAdmin());
-      allow create, update: if request.auth != null && request.auth.uid == uid
-        && request.auth.token.email != null
+      allow create, update: if signedIn() && request.auth.uid == uid
         && validProfile(request.resource.data);
       allow delete: if false;
     }

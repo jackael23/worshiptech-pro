@@ -25,16 +25,18 @@ Kailangan: Node.js 20+
 2. Kopyahin ang `.env.example` bilang `.env` at ilagay ang `GEMINI_API_KEY` (opsyonal — kung wala, offline na sagot ang chat).
 3. `npm run dev` → http://localhost:3000
 
-Production build: `npm run build`, saka patakbuhin na may `NODE_ENV=production`:
+Production build (pareho sa cmd, PowerShell at bash):
 
-- PowerShell: `$env:NODE_ENV="production"; npm start`
-- Git Bash / macOS / Linux: `NODE_ENV=production npm start`
+1. `npm run build`
+2. `npm start` → http://localhost:3000
+
+Production na agad ang `npm start` (2026-12-02); hindi na kailangan ang `NODE_ENV=production`.
 
 | Script | Gamit |
 |---|---|
 | `npm run dev` | dev server (Express + Vite) |
 | `npm run build` | frontend sa `dist/` + server sa `dist/server.cjs` |
-| `npm start` | patakbuhin ang build (lagyan ng `NODE_ENV=production`, tingnan sa itaas) |
+| `npm start` | patakbuhin ang build (production na agad) |
 | `npm run lint` | TypeScript check |
 
 ## Phone remote (parehong WiFi)

@@ -9,6 +9,11 @@ import { registerCouchProxy } from "./couchProxy";
 
 dotenv.config();
 
+// 2026-12-02 (Jarvis): `npm start` (= node dist/server.cjs) without NODE_ENV ran Vite dev mode.
+// The built server now defaults to production; an explicit NODE_ENV (e.g. in .env) still wins.
+// `npm run dev` (tsx server.ts) is not affected.
+if (!process.env.NODE_ENV && /server\.cjs$/i.test(process.argv[1] || "")) process.env.NODE_ENV = "production";
+
 // 2026-10-20 (Jarvis): removed __filename/__dirname (import.meta.url) — unused, and
 // it is undefined in the CJS bundle from `npm run build`, so `npm start` crashed.
 
@@ -78,8 +83,14 @@ async function startServer() {
   registerAuthRoutes(app);
 
   // Health check
+  // 2026-12-02 (Jarvis): autoStop tells the page whether to open /api/app/presence (src/main.tsx).
   app.get("/api/health", (_req, res) => {
-    res.json({ status: "ok", timestamp: new Date().toISOString() });
+    res.json({ status: "ok", timestamp: new Date().toISOString(), autoStop: process.env.AUTO_STOP !== "0" });
+  });
+
+  // 2026-12-02 (Jarvis): an unknown /api/... is a 404, not index.html (registered after every API route).
+  app.all("/api/*", (_req, res) => {
+    res.status(404).json({ error: "Not found" });
   });
 
   // Vite integration
