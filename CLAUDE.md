@@ -48,6 +48,11 @@ Keep this file up to date as work progresses (see "Progress log" at the bottom).
   `?remote` phone remote, else `App`. Each is a lazy chunk.
 - `src/App.tsx` — shell, tabs (simulator / chat / guides / shortcuts), live state, appearance
 - `src/components/WorkflowCanvasSimulator.tsx` — the main operator screen (Library → Schedule → Live)
+  - 2026-12-02 (review #10): its big JSX parts live in `src/components/sim/` (`LibraryPanel`, `SchedulePanel`,
+    `OutputTools`, `StageBar`) — view only; state and handlers stay in the Simulator and are passed as props.
+- `src/components/RemoteControl.tsx` — phone remote (`?remote`); since 2026-12-02 its tabs and sheets are in
+  `src/components/remote/` (PinScreen, LiveTab, ScheduleTab, LibraryTab, ChordsTab, NotesTab, AlertTab,
+  RemoteScreen + MenuSheet, BackgroundSheet, shared). Stage presets + max length: `src/lib/stagePresets.ts`.
 - `src/lib/couchSync.ts` — the 4 PouchDB databases (songs, bibles, presentations, media), settings,
   live two-way sync (session login itself lives in `src/lib/auth.ts`)
 - `src/components/CouchSyncPanel.tsx` — sync settings + login UI, shown in each Library tab
@@ -249,7 +254,7 @@ Done (2026-11-17), code only: NOT yet run against a real Firebase project (Jack 
 
 ## Phone remote additions (2026-11-17)
 
-- Top-right **Menu** on the remote (`RemoteControl.tsx`): "Gawing screen" → this phone / tablet / TV
+- Top-right **Menu** on the remote (`RemoteControl.tsx`; sheet + screen in `remote/RemoteScreen.tsx`): "Gawing screen" → this phone / tablet / TV
   browser shows the **Projector** (`LiveMainScreen`) or the **Stage** screen (`StageView`) full
   screen, following the laptop (view only; remembered per tab in sessionStorage `wtp-remote-screen`;
   Screen Wake Lock). Pictures are the small copies remotes get (480 px) and a video background
