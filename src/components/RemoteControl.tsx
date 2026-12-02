@@ -173,7 +173,9 @@ export const RemoteControl: React.FC = () => {
         else if (m.type === "library") setLibrary(m.library as RemoteLibrary);
         else if (m.type === "lookup") setLookup(m.result as BibleLookupResult);
         else if (m.type === "host") setHostOn(!!m.connected);
-        else if (m.type === "logout") logout("Pinalitan ang PIN sa laptop. Ilagay ang bagong PIN.");
+        // 2026-12-02 (Jarvis): reason "expired" = the login is over 24 h old (or the oldest of 50)
+        else if (m.type === "logout")
+          logout(m.reason === "expired" ? "Nag-expire ang login. Ilagay ulit ang PIN." : "Pinalitan ang PIN sa laptop. Ilagay ang bagong PIN.");
       } catch {
         /* ignore */
       }
@@ -186,7 +188,7 @@ export const RemoteControl: React.FC = () => {
       try {
         const r = await fetch(`/api/remote/check?token=${encodeURIComponent(token)}`, { cache: "no-store" });
         if (stopped) return;
-        if (r.status === 401) return logout("Na-restart o pinalitan ang PIN sa laptop. Ilagay ang bagong PIN.");
+        if (r.status === 401) return logout("Nag-expire ang login, na-restart, o pinalitan ang PIN sa laptop. Ilagay ulit ang PIN.");
       } catch {
         /* laptop not reachable yet */
       }

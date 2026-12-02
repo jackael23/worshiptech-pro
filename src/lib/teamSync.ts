@@ -37,7 +37,9 @@ import {
   decide,
   fromRemoteData,
   hashOf,
+  overSongLimit,
   songHash,
+  songSlots,
   teamFromData,
   tombstoneData,
   toRemoteData,
@@ -63,6 +65,8 @@ export interface TeamStatus {
   /** Local changes not sent yet (e.g. while offline). */
   pending: number;
   lastSync?: string;
+  /** 2026-12-02 (Jarvis): active songs on the team (counted on the server), for "N / 2,000". undefined = not counted yet. */
+  songCount?: number;
 }
 
 let status: TeamStatus = { state: "off", email: null, teams: [], team: null, pending: 0 };
@@ -228,7 +232,7 @@ export function disableTeamSync(): void {
   stopBridge();
   const s = loadTeamSettings();
   saveTeamSettings({ ...s, enabled: false, autoOff: true }); // 2026-11-22: stays off until turned on by hand
-  setStatus({ state: "off", team: null, pending: 0, message: undefined });
+  setStatus({ state: "off", team: null, pending: 0, message: undefined, songCount: undefined });
 }
 
 /** Starts sync on app load when it was left on (called by the Songs tab; runs once). */
@@ -354,6 +358,17 @@ async function startBridge(teamId: string, teamName: string): Promise<void> {
   let flushing = false;
   let flushTimer: ReturnType<typeof setTimeout> | undefined;
   let failed: string | null = null;
+  // 2026-12-02 (Jarvis): song limit (TEAM_LIMITS.MAX_SONGS). onTeam = what we know of each song on the
+  // team (true = active, false = deleted / not there). teamActive = active songs on the team (null = not counted yet).
+  const onTeam = new Map<string, boolean>();
+  let teamActive: number | null = null;
+  /** First sync pulls the WHOLE team, so a song not in onTeam is surely not on the team (no need to ask the server). */
+  const knowsAll = pulledAt === 0;
+  const blocked = new Set<string>(); // new songs not uploaded because the team is full (they stay in this browser)
+  const limitMsg = () =>
+    blocked.size > 0
+      ? `Naabot ang limit ng kanta sa sync (${TEAM_LIMITS.MAX_SONGS.toLocaleString()}). ${blocked.size} bagong kanta ang hindi na-upload; nasa browser na ito pa rin. Magbura ng lumang kanta para magkaroon ng puwang.`
+      : undefined;
 
   const me: Bridge = {
     stop() {
@@ -386,7 +401,7 @@ async function startBridge(teamId: string, teamName: string): Promise<void> {
     if (!alive) return;
     const online = typeof navigator === "undefined" || navigator.onLine !== false;
     const state: TeamSyncState = failed ? "error" : !online ? "offline" : !ready ? "connecting" : pending.size > 0 ? "syncing" : "synced";
-    setStatus({ state, message: failed ?? undefined, pending: pending.size, ...(state === "synced" ? { lastSync: new Date().toISOString() } : {}) });
+    setStatus({ state, message: failed ?? limitMsg(), pending: pending.size, ...(state === "synced" ? { lastSync: new Date().toISOString() } : {}) });
   };
 
   const fail = (e: unknown) => {
@@ -441,6 +456,45 @@ async function startBridge(teamId: string, teamName: string): Promise<void> {
     pending.set(c.id, entry);
   };
 
+  /** 2026-12-02 (Jarvis): counts the team's active songs on the server (aggregation: ~1 read per 1,000 songs). */
+  const countActive = async () => {
+    const snap = await fs.getCountFromServer(fs.query(songsCol, fs.where("deleted", "==", false)));
+    if (!alive) return;
+    teamActive = snap.data().count;
+    setStatus({ songCount: teamActive });
+  };
+
+  /**
+   * 2026-12-02 (Jarvis): before sending, keep NEW songs (not active on the team yet) within TEAM_LIMITS.MAX_SONGS.
+   * Edits and deletes always go through. The songs over the limit leave the queue but stay in this browser;
+   * they are tried again when edited again (after old songs were deleted to make room).
+   */
+  const guardSongLimit = async () => {
+    const isNew = (id: string, p: PendingEntry) => !p.deleted && !!p.song && onTeam.get(id) !== true;
+    let fresh = [...pending].filter(([id, p]) => isNew(id, p)).map(([id]) => id);
+    if (fresh.length === 0) return;
+    if (teamActive === null) await countActive();
+    if (!alive || teamActive === null || !overSongLimit(teamActive, fresh.length)) return; // fits even if all are new
+    await countActive(); // near the limit: use an exact count
+    if (!alive || teamActive === null) return;
+    // Songs this laptop never heard about may already be on the team (only edited here): ask, 30 ids per query.
+    const unknown = knowsAll ? [] : fresh.filter((id) => !onTeam.has(id));
+    for (let i = 0; i < unknown.length; i += 30) {
+      const ids = unknown.slice(i, i + 30);
+      const snap = await fs.getDocs(fs.query(songsCol, fs.where(fs.documentId(), "in", ids)));
+      if (!alive) return;
+      ids.forEach((id) => onTeam.set(id, false));
+      snap.forEach((d) => onTeam.set(d.id, d.data().deleted !== true));
+    }
+    fresh = fresh.filter((id) => pending.has(id) && isNew(id, pending.get(id)!));
+    const room = songSlots(teamActive);
+    for (const id of fresh.slice(room)) {
+      pending.delete(id);
+      blocked.add(id);
+    }
+    checkpoint();
+  };
+
   const scheduleFlush = (ms = PUSH_DELAY_MS) => {
     clearTimeout(flushTimer);
     flushTimer = setTimeout(() => void flush(), ms);
@@ -452,6 +506,8 @@ async function startBridge(teamId: string, teamName: string): Promise<void> {
     flushing = true;
     try {
       while (alive && pending.size > 0) {
+        await guardSongLimit(); // 2026-12-02 (Jarvis): song limit
+        if (!alive || pending.size === 0) break;
         const part = [...pending.entries()].slice(0, PUSH_BATCH);
         const batch = fs.writeBatch(db);
         const now = new Date().toISOString();
@@ -464,6 +520,19 @@ async function startBridge(teamId: string, teamName: string): Promise<void> {
         await batch.commit();
         if (!alive) return;
         for (const [id, p] of part) if (pending.get(id) === p) pending.delete(id);
+        // 2026-12-02 (Jarvis): keep the song count up to date. Known songs: +1 / -1 here. A song this
+        // laptop never heard about may already have been on the team: count again on the server (~1 read).
+        let unsure = false;
+        for (const [id, p] of part) {
+          const now = !p.deleted && !!p.song;
+          if (!onTeam.has(id)) unsure = true;
+          else if (teamActive !== null && onTeam.get(id) !== now) teamActive += now ? 1 : -1;
+          onTeam.set(id, now);
+          blocked.delete(id);
+        }
+        if (unsure && teamActive !== null) await countActive();
+        else if (teamActive !== null) setStatus({ songCount: teamActive });
+        if (!alive) return;
         failed = null;
         checkpoint();
         publish();
@@ -488,6 +557,7 @@ async function startBridge(teamId: string, teamName: string): Promise<void> {
       const remote = fromRemoteData(id, data);
       if (!remote || !at) continue;
       if (at > newest) newest = at;
+      onTeam.set(id, !remote.deleted); // 2026-12-02 (Jarvis): song limit
       const mine = await readLocal(id);
       const p = pending.get(id);
       const d = decide(remote, mine, p, at > pulledAt, own.get(id));
@@ -518,6 +588,7 @@ async function startBridge(teamId: string, teamName: string): Promise<void> {
       clearTimeout(readyTimer);
       failed = null;
       checkpoint();
+      if (teamActive === null) void countActive().catch(() => undefined); // 2026-12-02: for "N / 2,000"
       void flush();
     } else {
       ready = false; // Firestore says it lost the server: wait for its next real answer before sending
@@ -526,7 +597,7 @@ async function startBridge(teamId: string, teamName: string): Promise<void> {
   };
 
   try {
-    setStatus({ state: "connecting", message: undefined, pending: 0, team: status.teams.find((t) => t.id === teamId) ?? { id: teamId, name: teamName, ownerEmail: "", memberEmails: [] } });
+    setStatus({ state: "connecting", message: undefined, pending: 0, songCount: undefined, team: status.teams.find((t) => t.id === teamId) ?? { id: teamId, name: teamName, ownerEmail: "", memberEmails: [] } });
 
     // 1) What changed here since the last sync (e.g. edits made offline, or everything on the first sync).
     const past = await local.changes({ since: seq, include_docs: true });

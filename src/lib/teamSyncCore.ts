@@ -12,7 +12,16 @@
  */
 import { StoredSong, sanitizeSong } from "./mySongsStore";
 
-export const TEAM_LIMITS = { MAX_MEMBERS: 30, MAX_NAME: 60 };
+// 2026-12-02 (Jarvis): MAX_SONGS = soft cap on ACTIVE songs per team (review #9). The whole app shares
+// one free Spark quota (50,000 reads/day): every new device downloads the full team library, so a few
+// huge libraries could stop sync for every church until the daily reset. Checked by the app only
+// (teamSync.ts) — firestore.rules cannot count docs in a subcollection.
+export const TEAM_LIMITS = { MAX_MEMBERS: 30, MAX_NAME: 60, MAX_SONGS: 2000 };
+
+/** 2026-12-02 (Jarvis): true when adding `adding` new songs to a team that has `active` songs goes past the cap. */
+export const overSongLimit = (active: number, adding: number, max: number = TEAM_LIMITS.MAX_SONGS): boolean => active + adding > max;
+/** 2026-12-02 (Jarvis): how many more new songs fit (never below 0). */
+export const songSlots = (active: number, max: number = TEAM_LIMITS.MAX_SONGS): number => Math.max(0, max - active);
 /** Same id rule as sanitizeSong; also keeps "/" out of the Firestore path. */
 export const TEAM_SONG_ID_RE = /^user-[\w-]{1,80}$/;
 export const DELETED = "deleted";

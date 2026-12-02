@@ -29,6 +29,11 @@
  *
  * 2026-11-17 (Jarvis): command "set-bg" — a phone picks the lyrics background of one schedule item
  *    or of the whole schedule (the list of backgrounds travels inside host-library).
+ *
+ * 2026-12-02 (Jarvis): phone logins (tokens) now expire. Before, a token lived until "Bagong PIN"
+ *    or a server restart, and the list grew with every login. Now: 12 h with no open connection
+ *    and no command → expired; 24 h after login → expired even if in use (PIN again the next day);
+ *    at most 50 tokens (the oldest is dropped). An expired phone gets {type:"logout", reason:"expired"}.
  */
 import express, { Express, Request, Response } from "express";
 import crypto from "crypto";
@@ -46,6 +51,10 @@ const RL = {
   CMD_BODY: "4kb",
   ALERT_MAX: 200,
   HEARTBEAT_MS: 15000,
+  // 2026-12-02 (Jarvis): token expiry (see the note at the top)
+  TOKEN_IDLE_MS: 12 * 60 * 60 * 1000, // no open connection and no command for 12 h
+  TOKEN_MAX_MS: 24 * 60 * 60 * 1000, // 24 h after login, even if still in use
+  MAX_TOKENS: 50, // when full, the oldest login is dropped
 };
 
 const ALLOWED_CMDS = ["next", "prev", "golive", "black", "clear", "logo", "live", "select", "alert", "stage-msg", "add-song", "remove", "move", "bible-lookup", "add-verses", "set-bg", "open-output"] as const;
@@ -177,7 +186,7 @@ const send = (res: Response, data: unknown) => res.write(`data: ${JSON.stringify
 
 export function registerRemoteRoutes(app: Express, port: number) {
   let pin = newPin();
-  const tokens = new Set<string>();
+  const tokens = new Map<string, { created: number; lastSeen: number }>(); // 2026-12-02: was a Set (never expired)
   const hosts = new Map<Response, string>(); // res → host id
   let activeHost: Response | null = null;
   const remotes = new Map<Response, string>(); // res → token
@@ -215,6 +224,22 @@ export function registerRemoteRoutes(app: Express, port: number) {
     hosts.forEach((_id, h) => h.write(": ping\n\n"));
     remotes.forEach((_t, r) => r.write(": ping\n\n"));
     const now = Date.now();
+    // 2026-12-02 (Jarvis): a phone with an open connection is "in use"; past 24 h it is logged out
+    let dropped = false;
+    remotes.forEach((t, r) => {
+      const v = tokens.get(t);
+      if (v && now - v.created < RL.TOKEN_MAX_MS) {
+        v.lastSeen = now;
+        return;
+      }
+      tokens.delete(t);
+      send(r, { type: "logout", reason: "expired" });
+      r.end();
+      remotes.delete(r);
+      dropped = true;
+    });
+    for (const [t, v] of tokens) if (expired(v, now)) tokens.delete(t);
+    if (dropped) counts();
     for (const [k, v] of loginTries) if (now >= v.resetAt) loginTries.delete(k);
     for (const k of cmdRate.keys()) if (!tokens.has(k)) cmdRate.delete(k);
   }, RL.HEARTBEAT_MS).unref();
@@ -224,6 +249,20 @@ export function registerRemoteRoutes(app: Express, port: number) {
     next();
   };
   const tokenOf = (req: Request) => String(req.get("X-Remote-Token") || req.query.token || "");
+  const expired = (v: { created: number; lastSeen: number }, now: number) =>
+    now - v.created >= RL.TOKEN_MAX_MS || now - v.lastSeen >= RL.TOKEN_IDLE_MS;
+  /** 2026-12-02 (Jarvis): true when the token exists and has not expired (then it counts as "seen now"); an expired one is removed. */
+  const tokenOk = (t: string): boolean => {
+    const v = t ? tokens.get(t) : undefined;
+    if (!v) return false;
+    const now = Date.now();
+    if (expired(v, now)) {
+      tokens.delete(t);
+      return false;
+    }
+    v.lastSeen = now;
+    return true;
+  };
 
   // ----- host (laptop) -----
   app.get("/api/remote/info", localOnly, (_req, res) => {
@@ -312,18 +351,29 @@ export function registerRemoteRoutes(app: Express, port: number) {
     }
     loginTries.delete(ip);
     const token = crypto.randomBytes(24).toString("hex");
-    tokens.add(token);
+    // 2026-12-02: cap — drop the oldest login (Map keeps insertion order) and close its phone
+    while (tokens.size >= RL.MAX_TOKENS) {
+      const oldest = tokens.keys().next().value as string;
+      tokens.delete(oldest);
+      remotes.forEach((t, r) => {
+        if (t !== oldest) return;
+        send(r, { type: "logout", reason: "expired" });
+        r.end();
+        remotes.delete(r);
+      });
+    }
+    tokens.set(token, { created: now, lastSeen: now });
     res.json({ token });
   });
 
   app.get("/api/remote/check", (req, res) => {
     res.set("Cache-Control", "no-store");
-    res.status(tokens.has(tokenOf(req)) ? 200 : 401).json({ host: hosts.size > 0 });
+    res.status(tokenOk(tokenOf(req)) ? 200 : 401).json({ host: hosts.size > 0 });
   });
 
   app.get("/api/remote/events", (req, res) => {
     const token = tokenOf(req);
-    if (!tokens.has(token)) return res.status(401).end();
+    if (!tokenOk(token)) return res.status(401).end();
     if (remotes.size >= RL.MAX_REMOTES) return res.status(429).end();
     openSse(res);
     remotes.set(res, token);
@@ -339,7 +389,7 @@ export function registerRemoteRoutes(app: Express, port: number) {
 
   app.post("/api/remote/cmd", express.json({ limit: RL.CMD_BODY }), (req, res) => {
     const token = tokenOf(req);
-    if (!tokens.has(token)) return res.status(401).json({ error: "Mag-login ulit (PIN)." });
+    if (!tokenOk(token)) return res.status(401).json({ error: "Mag-login ulit (PIN)." });
     const now = Date.now();
     const r = cmdRate.get(token);
     if (r && now - r.at < 1000) {

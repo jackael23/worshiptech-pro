@@ -199,6 +199,12 @@ export const TeamSyncPanel: React.FC = () => {
                       I-off
                     </button>
                   </div>
+                  {/* 2026-12-02 (Jarvis): song limit (review #9) */}
+                  {typeof status.songCount === "number" && (
+                    <p className={status.songCount >= TEAM_LIMITS.MAX_SONGS ? "text-warn-text" : "text-fg-subtle"} data-testid="team-song-count">
+                      Kanta sa sync: {status.songCount.toLocaleString()} / {TEAM_LIMITS.MAX_SONGS.toLocaleString()}
+                    </p>
+                  )}
                   {status.pending > 0 && (
                     <p className="text-fg-muted" data-testid="team-pending">
                       {status.pending} pagbabago ang hindi pa naipapadala. Ligtas ito sa browser na ito at ipapadala pagbalik ng internet.
