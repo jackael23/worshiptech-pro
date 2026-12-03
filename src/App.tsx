@@ -11,6 +11,7 @@ import { EasyWorshipVersion, SupportedLanguage, LiveState } from "./types";
 import { SAMPLE_SONGS } from "./data/easyworshipData";
 import { openLiveChannel, LiveMessage, OUTPUT_TIMEOUT_MS } from "./lib/liveChannel";
 import { useLogoFrame, withLogo } from "./lib/logoStore";
+import { buildLabel, BUILD_TIME_ISO } from "./lib/buildInfo";
 
 // 2026-11-09: tabs load on first open (own chunks) — Chat brings react-markdown, the
 // Simulator brings PouchDB; neither is needed until that tab is shown.
@@ -18,6 +19,8 @@ const ChatAssistant = lazy(() => import("./components/ChatAssistant").then((m) =
 const WorkflowCanvasSimulator = lazy(() => import("./components/WorkflowCanvasSimulator").then((m) => ({ default: m.WorkflowCanvasSimulator })));
 const VisualGuidesDeck = lazy(() => import("./components/VisualGuidesDeck").then((m) => ({ default: m.VisualGuidesDeck })));
 const ShortcutsPanel = lazy(() => import("./components/ShortcutsPanel").then((m) => ({ default: m.ShortcutsPanel })));
+// 2026-12-03 (Mira): build date for the footer (computed once).
+const BUILD_LABEL = buildLabel();
 
 function TabLoading() {
   return <div className="m-auto p-8 text-sm text-fg-muted">Naglo-load…</div>;
@@ -190,6 +193,14 @@ export default function App() {
           </Suspense>
         </div>
       </main>
+
+      {/* 2026-12-03 (Mira): build date, so Jack can check the live site has the newest deploy. Desktop only
+          (one 20px row); phones / tablets see it in the Account window instead. */}
+      {BUILD_LABEL && (
+        <footer className="hidden shrink-0 items-center justify-end border-t border-line px-4 py-0.5 text-[11px] text-fg-subtle lg:flex" data-testid="app-footer">
+          <span title={BUILD_TIME_ISO}>Build: {BUILD_LABEL}</span>
+        </footer>
+      )}
 
       <MobileNav activeTab={activeTab} setActiveTab={setActiveTab} />
     </div>

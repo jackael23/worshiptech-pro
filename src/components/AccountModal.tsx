@@ -19,6 +19,9 @@ import { isFirebaseAvailable, loadFirebase } from "../lib/firebase";
 import { PlanSection } from "./PlanSection";
 import { isAdmin } from "../lib/admin";
 import { AdminModal } from "./AdminModal";
+import { buildLabel, BUILD_TIME_ISO } from "../lib/buildInfo";
+
+const BUILD_LABEL = buildLabel();
 
 interface Props {
   auth: AuthState;
@@ -328,6 +331,12 @@ export const AccountModal: React.FC<Props> = ({ auth, returned = null, onClose }
             {/* 2026-11-18: plans and prices visible before logging in */}
             {available && <PlanSection plan="free" returned={null} onStart={signIn} startLabel="Mag-sign in para mag-subscribe" />}
           </div>
+        )}
+        {/* 2026-12-03 (Mira): build date here too — phones / tablets have no app footer. */}
+        {BUILD_LABEL && (
+          <p className="mt-3 text-center text-[11px] text-fg-subtle" title={BUILD_TIME_ISO} data-testid="account-build">
+            Build: {BUILD_LABEL}
+          </p>
         )}
       </div>
       {adminOpen && <AdminModal onClose={() => setAdminOpen(false)} onChanged={() => void refreshAuth()} />}
