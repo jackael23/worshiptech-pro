@@ -6,6 +6,11 @@ import {defineConfig} from 'vite';
 export default defineConfig(() => {
   return {
     plugins: [react(), tailwindcss()],
+    // 2026-12-03 (Mira): build time baked into the bundle, shown in the footer (src/lib/buildInfo.ts),
+    // so Jack can tell at a glance whether the live site has the newest deploy.
+    define: {
+      __BUILD_TIME__: JSON.stringify(new Date().toISOString()),
+    },
     resolve: {
       alias: {
         '@': path.resolve(__dirname, '.'),

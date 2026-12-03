@@ -324,3 +324,7 @@ Done (2026-11-17), code only: NOT yet run against a real Firebase project (Jack 
   handleOpenOutput(true, kind)). No laptop click, so Chrome needs Pop-ups: Allow for the site; fullscreen still
   needs a click/Enter unless AutomaticFullscreenAllowedForUrls policy. Tested: tsc + vite build + server bundle ok;
   cleanCmd unit check (main/stage ok, bad kind refused). NOT tested: real phone → laptop → projector/TV.
+- 2026-12-03 (Mira): Build date sa footer (desktop) at sa Account window (phones): `vite.config.ts` `define`
+  `__BUILD_TIME__` → `src/lib/buildInfo.ts` `buildLabel()` (Manila time). Para makita agad kung bago ang live site
+  (Ctrl+Shift+R muna). Tested: tsc + vite build + Playwright on `vite preview` (desktop footer shows, phone footer
+  hidden, Account window shows it). Live site NOT checked: this session's network blocks worshiptech-pro.web.app.
