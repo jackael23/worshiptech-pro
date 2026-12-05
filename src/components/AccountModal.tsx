@@ -150,7 +150,7 @@ export const AccountModal: React.FC<Props> = ({ auth, returned = null, onClose }
   const available = isFirebaseAvailable();
 
   return createPortal(
-    <div className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center" role="dialog" aria-modal="true" aria-label="Account">
+    <div className="wtp-modal fixed inset-0 z-[60] flex items-end sm:items-center justify-center" role="dialog" aria-modal="true" aria-label="Account">
       <div className="absolute inset-0 bg-black/60 backdrop-blur-[2px]" onClick={onClose} />
       <div className="relative bg-surface w-full sm:max-w-sm max-h-[92dvh] overflow-y-auto flex flex-col rounded-t-xl sm:rounded-xl shadow-lg border border-line" data-testid="account-modal">
         <div className="flex items-center justify-between px-4 py-3 border-b border-line">

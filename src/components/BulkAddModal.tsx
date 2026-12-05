@@ -256,7 +256,7 @@ export const BulkAddModal: React.FC<BulkAddModalProps> = ({ mode, initialSongs, 
   );
 
   return createPortal(
-    <div className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center" role="dialog" aria-modal="true" aria-label={mode === "paste" ? "Bulk Add songs" : title || "Import folder"}>
+    <div className="wtp-modal fixed inset-0 z-[60] flex items-end sm:items-center justify-center" role="dialog" aria-modal="true" aria-label={mode === "paste" ? "Bulk Add songs" : title || "Import folder"}>
       <div className="absolute inset-0 bg-black/60 backdrop-blur-[2px]" onClick={() => !dirty && onClose()} />
       <div className="relative bg-surface w-full sm:w-[97vw] sm:max-w-[1600px] h-[94dvh] sm:h-[92vh] flex flex-col rounded-t-xl sm:rounded-xl shadow-lg border border-line">
         {/* Header */}
@@ -439,7 +439,7 @@ export const BulkAddModal: React.FC<BulkAddModalProps> = ({ mode, initialSongs, 
 
       {/* Background for all checked songs */}
       {bgAllOpen && (
-        <div className="fixed inset-0 z-[70] flex items-end sm:items-center justify-center" role="dialog" aria-modal="true" aria-label="Background ng mga napiling kanta">
+        <div className="wtp-modal fixed inset-0 z-[70] flex items-end sm:items-center justify-center" role="dialog" aria-modal="true" aria-label="Background ng mga napiling kanta">
           <div className="absolute inset-0 bg-black/60" onClick={() => setBgAllOpen(false)} />
           <div className="relative bg-surface w-full sm:max-w-2xl max-h-[90dvh] flex flex-col rounded-t-xl sm:rounded-xl shadow-lg border border-line">
             <div className="flex items-center justify-between px-4 py-3 border-b border-line">

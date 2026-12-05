@@ -39,7 +39,7 @@ export const SlideEditDialog: React.FC<Props> = ({ title, initial, savesTo, hasC
   };
 
   return createPortal(
-    <div className="fixed inset-0 z-[70] flex items-end justify-center sm:items-center" role="dialog" aria-modal="true" aria-label={`Edit slide — ${title}`}>
+    <div className="wtp-modal fixed inset-0 z-[70] flex items-end justify-center sm:items-center" role="dialog" aria-modal="true" aria-label={`Edit slide — ${title}`}>
       <div className="absolute inset-0 bg-black/60 backdrop-blur-[2px]" onClick={onClose} />
       <div
         className="relative flex w-full flex-col rounded-t-xl border border-line bg-surface shadow-lg sm:w-[92vw] sm:max-w-xl sm:rounded-xl"

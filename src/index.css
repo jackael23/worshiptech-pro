@@ -680,3 +680,88 @@
   .lib-list .song-row:nth-child(11 of .song-row) { animation-delay: 350ms; }
   .lib-list .song-row:nth-child(12 of .song-row) { animation-delay: 385ms; }
 }
+
+/* ============================================================================
+   2026-12-05 (Jarvis): dialog entrance — "mapapanganga ka" pero kalmado pa rin (~380ms, isang beses lang pagbukas)
+   - Opt-in: class "wtp-modal" on the dialog root (Add/Edit song, Bulk Add, Lineups, Edit slide, Logo, Account, Admin).
+     Shape: root > [backdrop, panel]; the panel's children = header / body / footer.
+   - Backdrop: fades in and blurs (0 → 8px). Panel: rises + grows with a soft spring, a gold glow blooms then
+     settles to the normal shadow, one light sheen runs along the top edge, header/body/footer appear 60ms apart.
+     Phones (< 640px, bottom sheet): slides up from the bottom instead.
+   - Reduced motion (Jack's rule, 2026-12-05 B): no movement — only the fade, blur and glow (opacity / color only).
+   - Closing stays instant (CSS cannot animate an unmount). Not used by the projector, Stage or phone remote.
+   ========================================================================== */
+.wtp-modal > :first-child {
+  -webkit-backdrop-filter: blur(8px) saturate(1.1);
+  backdrop-filter: blur(8px) saturate(1.1);
+}
+@keyframes wtp-modal-backdrop {
+  from { opacity: 0; -webkit-backdrop-filter: blur(0) saturate(1); backdrop-filter: blur(0) saturate(1); }
+}
+@keyframes wtp-modal-glow {
+  from {
+    opacity: 0;
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--c-accent) 70%, transparent),
+      0 0 60px 6px color-mix(in srgb, var(--c-accent) 38%, transparent);
+  }
+  45% {
+    opacity: 1;
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--c-accent) 45%, transparent),
+      0 0 46px 4px color-mix(in srgb, var(--c-accent) 26%, transparent);
+  }
+}
+@keyframes wtp-modal-rise {
+  from { transform: translateY(16px) scale(0.955); }
+}
+@keyframes wtp-modal-sheet {
+  from { transform: translateY(100%); }
+}
+@keyframes wtp-modal-part {
+  from { opacity: 0; transform: translateY(6px); }
+}
+@keyframes wtp-modal-sheen {
+  from { background-position: -40% 0; opacity: 1; }
+  80% { opacity: 1; }
+  to { background-position: 140% 0; opacity: 0; }
+}
+
+/* full entrance */
+@media (prefers-reduced-motion: no-preference) {
+  .wtp-modal > :first-child { animation: wtp-modal-backdrop 320ms ease-out both; }
+  .wtp-modal > :nth-child(2) {
+    animation: wtp-modal-glow 700ms ease-out backwards, wtp-modal-rise 420ms cubic-bezier(0.18, 0.9, 0.22, 1.12) backwards;
+  }
+  .wtp-modal > :nth-child(2)::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 12px;
+    right: 12px;
+    height: 1px;
+    pointer-events: none;
+    background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--c-accent) 85%, white), transparent) no-repeat;
+    background-size: 35% 100%;
+    opacity: 0;
+    animation: wtp-modal-sheen 900ms 140ms ease-in-out both;
+  }
+  .wtp-modal > :nth-child(2) > * { animation: wtp-modal-part 300ms ease-out backwards; }
+  .wtp-modal > :nth-child(2) > :nth-child(1) { animation-delay: 90ms; }
+  .wtp-modal > :nth-child(2) > :nth-child(2) { animation-delay: 150ms; }
+  .wtp-modal > :nth-child(2) > :nth-child(n + 3) { animation-delay: 210ms; }
+}
+@media (prefers-reduced-motion: no-preference) and (max-width: 639.98px) {
+  .wtp-modal > :nth-child(2) {
+    animation: wtp-modal-glow 700ms ease-out backwards, wtp-modal-sheet 340ms cubic-bezier(0.2, 0.85, 0.25, 1) backwards;
+  }
+}
+
+/* reduced motion: still effects only (fade, blur, glow). !important + higher specificity beats the
+   global 0.01ms reduce-motion rule above, on purpose — nothing here moves. */
+@keyframes wtp-modal-fade {
+  from { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wtp-modal > :first-child { animation: wtp-modal-backdrop 280ms ease-out both !important; }
+  .wtp-modal > :nth-child(2) { animation: wtp-modal-glow 650ms ease-out backwards !important; }
+  .wtp-modal > :nth-child(2) > * { animation: wtp-modal-fade 260ms 90ms ease-out backwards !important; }
+}

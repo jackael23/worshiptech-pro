@@ -125,7 +125,7 @@ export const SongEditorModal: React.FC<SongEditorModalProps> = ({ mode, initial,
   };
 
   return createPortal(
-    <div className="fixed inset-0 z-[70] flex items-end sm:items-center justify-center" role="dialog" aria-modal="true" aria-label={mode === "new" ? "New song" : "Edit song"}>
+    <div className="wtp-modal fixed inset-0 z-[70] flex items-end sm:items-center justify-center" role="dialog" aria-modal="true" aria-label={mode === "new" ? "New song" : "Edit song"}>
       <div className="absolute inset-0 bg-black/60 backdrop-blur-[2px]" onClick={onClose} />
       <form
         onSubmit={handleSubmit}
