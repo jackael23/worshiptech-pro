@@ -556,3 +556,127 @@
   .sched-row:hover .sched-meta,
   .sched-row:focus-within .sched-meta { display: none; }
 }
+
+/* ============================================================================
+   2026-12-05 (Jarvis): hover effects — "alive but calm" (hover-effects plan 2026-12-04)
+   - Mouse screens only: (hover: hover). Phones and the phone remote are not touched.
+   - Split rule (Jack 2026-12-05, option B): with prefers-reduced-motion the still parts stay
+     (highlight, accent bar, glow, borders, underline jumps). Only MOVEMENT turns off
+     (thumbnail lift, button press, underline slide, staggered reveal) — that block sits in "no-preference".
+   - Scoped to the Simulator (.sim-shell) + header: nothing here reaches the projector,
+     the Live output window or the Stage screen (they don't use these classes).
+   - No tilt.
+   ========================================================================== */
+@keyframes wtp-row-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* ---- still effects: mouse screens, also with reduced motion ---- */
+@media (hover: hover) {
+  /* 1. Song + schedule rows: soft accent-tinted highlight + thin accent bar on the left */
+  .song-row,
+  .sched-row { position: relative; }
+  .song-row::before,
+  .sched-row::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 22%;
+    bottom: 22%;
+    width: 3px;
+    border-radius: 0 3px 3px 0;
+    background: var(--c-accent);
+    opacity: 0;
+    transition: opacity 150ms ease;
+    pointer-events: none;
+  }
+  .song-row:hover::before,
+  .sched-row:hover::before { opacity: 0.9; }
+  .song-row:hover,
+  .sched-row:not([aria-current]):hover {
+    background-color: color-mix(in srgb, var(--c-accent) 7%, var(--c-surface-2));
+  }
+
+  /* 2. Slide thumbnails: soft shadow + accent glow on the border (selected / LIVE keep their ring) */
+  .slide-thumb-frame { transition: box-shadow 150ms ease; }
+  .slide-thumb:hover .slide-thumb-frame {
+    --tw-shadow: 0 6px 16px rgb(0 0 0 / 0.18), 0 0 14px color-mix(in srgb, var(--c-accent) 22%, transparent);
+  }
+  .slide-thumb:hover .slide-thumb-frame.thumb-idle {
+    --tw-ring-color: color-mix(in srgb, var(--c-accent) 60%, transparent);
+  }
+
+  /* 3. Buttons: soft glow on GO LIVE + primary */
+  :is(.sim-shell, header) .btn {
+    transition-property: color, background-color, border-color, box-shadow, transform, filter;
+    transition-duration: 150ms;
+  }
+  :is(.sim-shell, header) .btn-primary:not(:disabled):hover {
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--c-accent) 18%, transparent), 0 6px 16px color-mix(in srgb, var(--c-accent) 22%, transparent);
+  }
+  .sim-shell .btn-live:not(:disabled):hover {
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--c-live) 18%, transparent), 0 10px 28px color-mix(in srgb, var(--c-live) 40%, transparent);
+  }
+
+  /* 5. Library tabs (Songs / Bibles / Media / PPT): accent underline under the active tab */
+  .lib-tabs { position: relative; --tab-i: 0; }
+  .lib-tabs::after {
+    content: "";
+    position: absolute;
+    left: 2px;
+    bottom: 2px;
+    width: calc((100% - 10px) / 4);
+    height: 2px;
+    border-radius: 2px;
+    background: var(--c-accent);
+    translate: calc(var(--tab-i) * (100% + 2px)) 0;
+    scale: 0.45 1;
+    pointer-events: none;
+  }
+  .lib-tabs:has(> :nth-child(2)[aria-selected="true"]) { --tab-i: 1; }
+  .lib-tabs:has(> :nth-child(3)[aria-selected="true"]) { --tab-i: 2; }
+  .lib-tabs:has(> :nth-child(4)[aria-selected="true"]) { --tab-i: 3; }
+}
+@media (hover: hover) and (min-width: 1024px) {
+  /* 4. Cards (Library / Schedule / Output): smooth border + shadow, soft accent glow. No tilt. */
+  .sim-card { transition: border-color 150ms ease, box-shadow 150ms ease; }
+  .sim-card:hover {
+    border-color: color-mix(in srgb, var(--c-accent) 32%, var(--c-line));
+    box-shadow: var(--shadow-panel), 0 0 0 1px color-mix(in srgb, var(--c-accent) 10%, transparent), 0 10px 30px color-mix(in srgb, var(--c-accent) 8%, transparent);
+  }
+}
+
+/* ---- movement: off with prefers-reduced-motion ---- */
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  /* accent bar grows from the middle */
+  .song-row::before,
+  .sched-row::before { transform: scaleY(0.4); transition: opacity 150ms ease, transform 180ms ease; }
+  .song-row:hover::before,
+  .sched-row:hover::before { transform: scaleY(1); }
+
+  /* thumbnail lift */
+  .slide-thumb { transition: transform 150ms ease; }
+  .slide-thumb:hover { transform: translateY(-2px); }
+
+  /* small press on click */
+  :is(.sim-shell, header) .btn:not(:disabled):active { transform: scale(0.97); }
+
+  /* underline slides to the new tab */
+  .lib-tabs::after { transition: translate 220ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+
+  /* 6. Song list: staggered reveal (fade + small slide up), first 12 rows only, 35ms apart.
+     Plays when the list appears; scrolling never replays it (rows past 12 have no animation). */
+  .lib-list .song-row:nth-child(-n + 12 of .song-row) { animation: wtp-row-in 260ms ease-out both; }
+  .lib-list .song-row:nth-child(2 of .song-row) { animation-delay: 35ms; }
+  .lib-list .song-row:nth-child(3 of .song-row) { animation-delay: 70ms; }
+  .lib-list .song-row:nth-child(4 of .song-row) { animation-delay: 105ms; }
+  .lib-list .song-row:nth-child(5 of .song-row) { animation-delay: 140ms; }
+  .lib-list .song-row:nth-child(6 of .song-row) { animation-delay: 175ms; }
+  .lib-list .song-row:nth-child(7 of .song-row) { animation-delay: 210ms; }
+  .lib-list .song-row:nth-child(8 of .song-row) { animation-delay: 245ms; }
+  .lib-list .song-row:nth-child(9 of .song-row) { animation-delay: 280ms; }
+  .lib-list .song-row:nth-child(10 of .song-row) { animation-delay: 315ms; }
+  .lib-list .song-row:nth-child(11 of .song-row) { animation-delay: 350ms; }
+  .lib-list .song-row:nth-child(12 of .song-row) { animation-delay: 385ms; }
+}

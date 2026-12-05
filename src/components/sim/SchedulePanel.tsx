@@ -388,11 +388,11 @@ export const SchedulePanel: React.FC<SchedulePanelProps> = ({
                 goLiveAt(currentScheduleItem, sIdx);
               }}
               title="Double-click = LIVE"
-              className="group cursor-pointer select-none touch-manipulation"
+              className="slide-thumb group cursor-pointer select-none touch-manipulation"
             >
               <div
-                className={`relative overflow-hidden rounded-md ring-offset-2 ring-offset-surface transition-shadow ${
-                  isSlideLive ? "ring-2 ring-live" : isSlideSelected ? "ring-2 ring-accent" : "ring-1 ring-line group-hover:ring-line-strong"
+                className={`slide-thumb-frame relative overflow-hidden rounded-md ring-offset-2 ring-offset-surface transition-shadow ${
+                  isSlideLive ? "ring-2 ring-live" : isSlideSelected ? "ring-2 ring-accent" : "thumb-idle ring-1 ring-line group-hover:ring-line-strong"
                 }`}
               >
                 <SlideScreen slide={slide} background={currentScheduleItem.background} textScale={BASE_TEXT_SCALE} textStyle={styleFor(currentScheduleItem)} bgSettings={currentScheduleItem.bgSettings} ariaHidden />

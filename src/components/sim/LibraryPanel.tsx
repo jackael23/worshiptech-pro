@@ -81,7 +81,7 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
           New song
         </button>
       </div>
-      <div className="seg grid w-full grid-cols-4" role="tablist" aria-label="Library">
+      <div className="seg lib-tabs grid w-full grid-cols-4" role="tablist" aria-label="Library">
         {libraryTabs.map(({ id, label, icon: Icon, title }) => (
           <button key={id} role="tab" aria-selected={activeMediaTab === id} onClick={() => setActiveMediaTab(id)} title={title} className="seg-item w-full px-1">
             <Icon className="h-3.5 w-3.5 shrink-0 lg:hidden" />
@@ -109,7 +109,7 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
       </div>
     </div>
 
-    <div className="min-h-0 flex-1 space-y-2 overflow-y-auto p-3 lg:px-5 lg:pb-3">
+    <div className="lib-list min-h-0 flex-1 space-y-2 overflow-y-auto p-3 lg:px-5 lg:pb-3">
       {/* Songs — samples, My Songs, reference (2026-10-20) */}
       {activeMediaTab === "songs" && <SongLibrary searchQuery={searchQuery} onAddToSchedule={handleAddSongToSchedule} onLiveSong={handleLiveSong} newSongTick={newSongTick} footerSlot={libFooterEl} />}
 
