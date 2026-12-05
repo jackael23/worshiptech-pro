@@ -2,28 +2,22 @@
  * 2026-10-29 (Jarvis): Phone remote — shared types + the laptop ("host") side.
  * The server (remoteServer.ts) relays: phone → command → laptop Simulator, and
  * laptop → snapshot (live screen + schedule) → phones. Same WiFi, no internet needed.
+ * 2026-12-05: on the live site (no local server) the same messages go through the online remote
+ * (remoteCloud.ts, Firebase Realtime Database) instead.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { LiveState, ScheduleItem, ResolvedTextStyle, BackgroundSettings } from "../types";
 import type { BibleLookupResult } from "./bibleLookup";
 import { SAMPLE_BACKGROUNDS } from "../data/easyworshipData";
+// 2026-12-05 (Jarvis): online remote (live site) — see remoteCloud.ts
+import { useAuth } from "./auth";
+import { CloudRemoteError, cloudRemoteAvailable, startCloudHost } from "./remoteCloud";
+import type { CloudHost } from "./remoteCloud";
+import { remoteLinkFor } from "./remoteCloudCore";
 
-export type RemoteCmd =
-  | { type: "next" | "prev" | "golive" | "black" | "clear" | "logo" }
-  | { type: "live" | "select"; itemId: string; slide: number }
-  | { type: "alert"; text: string; show: boolean }
-  // 2026-11-15 (Mira): announcement on the Stage screen (musicians only)
-  | { type: "stage-msg"; text: string; show: boolean; blink: boolean }
-  // 2026-11-08 (Mira): change the schedule from the phone + Bible verses (Library tab)
-  | { type: "add-song"; songId: string; live: boolean }
-  | { type: "remove"; itemId: string }
-  | { type: "move"; itemId: string; dir: "up" | "down" }
-  | { type: "bible-lookup"; reqId: string; bibleId: string; ref?: string; book?: number; chapter?: number }
-  | { type: "add-verses"; bibleId: string; book: number; chapter: number; verses: number[]; live: boolean }
-  // 2026-11-17 (Jarvis): lyrics background of one schedule item or of the whole schedule (bgId null = remove)
-  | { type: "set-bg"; scope: "item" | "all"; itemId?: string; bgId: string | null }
-  // 2026-11-22 (Mira): open the projector / Stage window on the laptop (not on the phone)
-  | { type: "open-output"; kind: "main" | "stage" };
+// 2026-12-05 (Jarvis): the command type now lives in remoteCmd.ts (shared with the local server and the online remote).
+import type { RemoteCmd } from "./remoteCmd";
+export type { RemoteCmd };
 
 /** 2026-11-17: one background the phone can pick — built-in ("bg-…", drawn from `css`) or a Media upload (tiny `thumb`). */
 export interface RemoteBackground {
@@ -159,13 +153,24 @@ export function tinyPicture(src: string, w = 192, h = 108): Promise<string> {
 
 // ---------- laptop side ----------
 
-/** 2026-11-16: "locked" = the account's plan has no phone remote (paid feature). */
-export type RemoteAvailability = "checking" | "ready" | "not-local" | "no-server" | "locked";
+/**
+ * 2026-11-16: "locked" = the account's plan has no phone remote (paid feature).
+ * 2026-12-05: "cloud-off" = no local server here (live site), but the ONLINE remote can be turned on.
+ */
+export type RemoteAvailability = "checking" | "ready" | "not-local" | "no-server" | "locked" | "cloud-off";
+/** 2026-12-05: "lan" = local server, same WiFi (PIN); "cloud" = online remote on the live site (room code). */
+export type RemoteMode = "lan" | "cloud";
 
 export interface RemoteHost {
   availability: RemoteAvailability;
+  mode: RemoteMode;
   pin: string;
   urls: string[];
+  /** 2026-12-05: online remote — room code (8 characters) and the link for the phone ("" = off). */
+  code: string;
+  link: string;
+  /** 2026-12-05: why the online remote could not start ("" = no problem). */
+  cloudError: string;
   phones: number;
   /** false = another Simulator tab on this laptop is the one the phones follow. */
   active: boolean;
@@ -174,9 +179,38 @@ export interface RemoteHost {
   publishLibrary: (lib: RemoteLibrary) => void;
   /** 2026-11-08: answer to a phone's Bible lookup. */
   publishLookup: (res: BibleLookupResult) => void;
+  /** LAN: new PIN. Online: new code. Either way every phone is logged out. */
   newPin: () => Promise<void>;
   /** Makes this tab the one the phones follow. */
   takeOver: () => Promise<void>;
+  /** 2026-12-05: turn the online remote on / off (remembered on this laptop for this account). */
+  startCloud: () => void;
+  stopCloud: () => Promise<void>;
+}
+
+// 2026-12-05: online remote memory per account (shared by the tabs of this browser)
+const cloudKey = (uid: string) => `wtp-cloud-remote:${uid}`;
+function readCloud(uid: string): { on: boolean; code: string } {
+  try {
+    const v = JSON.parse(localStorage.getItem(cloudKey(uid)) || "null");
+    return { on: v?.on === true, code: typeof v?.code === "string" ? v.code : "" };
+  } catch {
+    return { on: false, code: "" };
+  }
+}
+function writeCloud(uid: string, v: { on: boolean; code: string } | null) {
+  try {
+    if (v) localStorage.setItem(cloudKey(uid), JSON.stringify(v));
+    else localStorage.removeItem(cloudKey(uid));
+  } catch {
+    /* storage blocked — works until reload */
+  }
+}
+
+interface Sender {
+  state: (body: string) => void;
+  library: (body: string) => void;
+  lookup: (body: string) => void;
 }
 
 /**
@@ -185,9 +219,13 @@ export interface RemoteHost {
  * 2026-11-16: `allowed` — does the account's plan include the phone remote? (null = still
  * checking the account). Not allowed = this tab never connects to the bridge, so phones get
  * "laptop not connected" and no command reaches the Simulator.
+ * 2026-12-05: no local server (live site) + a Realtime Database URL in the build → the online
+ * remote (lib/remoteCloud.ts) instead, after "I-on". Everything that publishes stays the same:
+ * only where the messages go changes (Sender).
  */
 export function useRemoteHost(onCmd: (cmd: RemoteCmd) => void, allowed: boolean | null): RemoteHost {
   const [availability, setAvailability] = useState<RemoteAvailability>("checking");
+  const [mode, setMode] = useState<RemoteMode>("lan");
   const [pin, setPin] = useState("");
   const [urls, setUrls] = useState<string[]>([]);
   const [phones, setPhones] = useState(0);
@@ -197,8 +235,27 @@ export function useRemoteHost(onCmd: (cmd: RemoteCmd) => void, allowed: boolean 
   const onCmdRef = useRef(onCmd);
   onCmdRef.current = onCmd;
   const resendRef = useRef<() => void>(() => {});
+  const lanPost = (path: string) => (body: string) => {
+    fetch(path, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Host-Id": hostIdRef.current },
+      body,
+    }).catch(() => {});
+  };
+  const lanSender: Sender = { state: lanPost("/api/remote/host-state"), library: lanPost("/api/remote/host-library"), lookup: lanPost("/api/remote/host-lookup") };
+  const senderRef = useRef<Sender>(lanSender);
+  // 2026-12-05: online remote
+  const uid = useAuth().uid;
+  const [code, setCode] = useState("");
+  const [cloudError, setCloudError] = useState("");
+  const [cloudWanted, setCloudWanted] = useState(false);
+  const [cloudRestart, setCloudRestart] = useState(0);
+  const cloudRef = useRef<CloudHost | null>(null);
+  const tabId = useRef(Math.random().toString(36).slice(2, 12) + Date.now().toString(36)).current;
 
   useEffect(() => {
+    setMode("lan"); // decided again below
+    senderRef.current = lanSender;
     if (!allowed) {
       setAvailability(allowed === null ? "checking" : "locked");
       setPin("");
@@ -210,6 +267,13 @@ export function useRemoteHost(onCmd: (cmd: RemoteCmd) => void, allowed: boolean 
     setAvailability("checking");
     let es: EventSource | null = null;
     let stopped = false;
+    // 2026-12-05: no local server → the online remote, when this build has it
+    const noServer = () => {
+      if (cloudRemoteAvailable()) {
+        setMode("cloud");
+        setAvailability("cloud-off");
+      } else setAvailability("no-server");
+    };
     (async () => {
       try {
         const r = await fetch("/api/remote/info", { cache: "no-store" });
@@ -217,7 +281,7 @@ export function useRemoteHost(onCmd: (cmd: RemoteCmd) => void, allowed: boolean 
         if (r.status === 403) return setAvailability("not-local");
         const j = r.ok && (r.headers.get("content-type") || "").includes("json") ? await r.json() : null;
         if (stopped) return;
-        if (!j || typeof j.pin !== "string") return setAvailability("no-server");
+        if (!j || typeof j.pin !== "string") return noServer();
         setPin(j.pin);
         setUrls(Array.isArray(j.urls) ? j.urls : []);
         setPhones(Number(j.remotes) || 0);
@@ -253,7 +317,7 @@ export function useRemoteHost(onCmd: (cmd: RemoteCmd) => void, allowed: boolean 
           }
         };
       } catch {
-        if (!stopped) setAvailability("no-server");
+        if (!stopped) noServer();
       }
     })();
     return () => {
@@ -262,6 +326,96 @@ export function useRemoteHost(onCmd: (cmd: RemoteCmd) => void, allowed: boolean 
       activeRef.current = false;
     };
   }, [allowed]);
+
+  // 2026-12-05: the online remote's on/off is remembered per account (all tabs of this browser follow it)
+  useEffect(() => {
+    if (!uid) return setCloudWanted(false);
+    setCloudWanted(readCloud(uid).on);
+    const onStorage = (e: StorageEvent) => {
+      if (e.key !== cloudKey(uid)) return;
+      const v = readCloud(uid);
+      setCloudWanted(v.on);
+      if (v.on && cloudRef.current && v.code && v.code !== cloudRef.current.code) setCloudRestart((n) => n + 1); // another tab made a new code
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, [uid]);
+
+  // 2026-12-05: online session while turned on
+  useEffect(() => {
+    if (mode !== "cloud" || !allowed || !uid || !cloudWanted) {
+      if (mode === "cloud" && allowed) {
+        setAvailability("cloud-off");
+        setCode("");
+        setPhones(0);
+      }
+      return;
+    }
+    let stopped = false;
+    let host: CloudHost | null = null;
+    setAvailability("checking");
+    setCloudError("");
+    activeRef.current = false;
+    startCloudHost({
+      code: readCloud(uid).code,
+      tabId,
+      events: {
+        onCmd: (cmd) => {
+          if (!stopped) onCmdRef.current(cmd);
+        },
+        onPhones: (n) => {
+          if (!stopped) setPhones(n);
+        },
+        onActive: (on) => {
+          if (stopped) return;
+          const was = activeRef.current;
+          activeRef.current = on;
+          setActive(on);
+          if (on && !was) resendRef.current(); // phones need this tab's schedule
+        },
+        onEnded: (reason) => {
+          if (stopped) return;
+          if (reason === "expired") {
+            // only the tab in charge renews (the other tabs then see "gone" and follow its new code)
+            if (!activeRef.current || !host) return;
+            const old = host;
+            writeCloud(uid, { on: readCloud(uid).on, code: "" });
+            void old.stop(true).then(() => setCloudRestart((n) => n + 1));
+            return;
+          }
+          // "gone": maybe another tab made a new code — give it a moment to save it, then follow it
+          setTimeout(() => {
+            if (stopped) return;
+            const saved = readCloud(uid);
+            if (saved.code === host?.code) writeCloud(uid, { on: saved.on, code: "" });
+            setCloudRestart((n) => n + 1);
+          }, 2500);
+        },
+      },
+    })
+      .then((h) => {
+        if (stopped) return void h.stop(false);
+        host = h;
+        cloudRef.current = h;
+        writeCloud(uid, { on: true, code: h.code });
+        senderRef.current = { state: h.publishState, library: h.publishLibrary, lookup: h.publishLookup };
+        setCode(h.code);
+        setAvailability("ready");
+      })
+      .catch((e: unknown) => {
+        if (stopped) return;
+        setCloudError(e instanceof CloudRemoteError ? e.message : "Hindi ma-on ang online remote. Subukan ulit.");
+        setCloudWanted(false);
+        setAvailability("cloud-off");
+      });
+    return () => {
+      stopped = true;
+      activeRef.current = false;
+      senderRef.current = lanSender;
+      if (cloudRef.current === host) cloudRef.current = null;
+      void host?.stop(false);
+    };
+  }, [mode, allowed, uid, cloudWanted, cloudRestart]);
 
   // Snapshots: debounced, pictures shrunk, only the latest one is sent.
   const pending = useRef<RemoteSnapshot | null>(null);
@@ -290,11 +444,7 @@ export function useRemoteHost(onCmd: (cmd: RemoteCmd) => void, allowed: boolean 
           ? { ...s.next, image: await shrinkPictures(s.next.image), background: await shrinkPictures(s.next.background) }
           : s.next;
         if (my !== seq.current) return; // a newer snapshot is on its way
-        fetch("/api/remote/host-state", {
-          method: "POST",
-          headers: { "Content-Type": "application/json", "X-Host-Id": hostIdRef.current },
-          body: JSON.stringify({ ...s, live, next }),
-        }).catch(() => {});
+        senderRef.current.state(JSON.stringify({ ...s, live, next }));
       }, 120);
     },
     [availability],
@@ -304,11 +454,7 @@ export function useRemoteHost(onCmd: (cmd: RemoteCmd) => void, allowed: boolean 
   const lastLibrary = useRef<string>("");
   const sendLibrary = useCallback(() => {
     if (!lastLibrary.current || !activeRef.current) return;
-    fetch("/api/remote/host-library", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "X-Host-Id": hostIdRef.current },
-      body: lastLibrary.current,
-    }).catch(() => {});
+    senderRef.current.library(lastLibrary.current);
   }, []);
   const publishLibrary = useCallback(
     (lib: RemoteLibrary) => {
@@ -322,11 +468,7 @@ export function useRemoteHost(onCmd: (cmd: RemoteCmd) => void, allowed: boolean 
   );
   const publishLookup = useCallback((res: BibleLookupResult) => {
     if (!activeRef.current) return;
-    fetch("/api/remote/host-lookup", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "X-Host-Id": hostIdRef.current },
-      body: JSON.stringify(res),
-    }).catch(() => {});
+    senderRef.current.lookup(JSON.stringify(res));
   }, []);
 
   resendRef.current = () => {
@@ -335,6 +477,16 @@ export function useRemoteHost(onCmd: (cmd: RemoteCmd) => void, allowed: boolean 
   };
 
   const newPin = useCallback(async () => {
+    // 2026-12-05: online — delete this session (phones are logged out) and make a new code
+    if (mode === "cloud") {
+      const h = cloudRef.current;
+      if (!uid || !h) return;
+      writeCloud(uid, { on: true, code: "" });
+      cloudRef.current = null;
+      await h.stop(true);
+      setCloudRestart((n) => n + 1);
+      return;
+    }
     try {
       const r = await fetch("/api/remote/new-pin", { method: "POST" });
       const j = await r.json();
@@ -342,15 +494,32 @@ export function useRemoteHost(onCmd: (cmd: RemoteCmd) => void, allowed: boolean 
     } catch {
       /* server gone */
     }
-  }, []);
+  }, [mode, uid]);
 
   const takeOver = useCallback(async () => {
+    if (mode === "cloud") return cloudRef.current?.takeOver();
     try {
       await fetch("/api/remote/take-over", { method: "POST", headers: { "X-Host-Id": hostIdRef.current } });
     } catch {
       /* server gone */
     }
-  }, []);
+  }, [mode]);
 
-  return { availability, pin, urls, phones, active, publish, publishLibrary, publishLookup, newPin, takeOver };
+  const startCloud = useCallback(() => {
+    if (!uid) return setCloudError("Mag-login muna sa account (Google o email) para sa online remote.");
+    setCloudError("");
+    writeCloud(uid, { on: true, code: readCloud(uid).code });
+    setCloudWanted(true);
+  }, [uid]);
+
+  const stopCloud = useCallback(async () => {
+    const h = cloudRef.current;
+    cloudRef.current = null;
+    if (uid) writeCloud(uid, null);
+    setCloudWanted(false);
+    await h?.stop(true);
+  }, [uid]);
+
+  const link = code && typeof location !== "undefined" ? remoteLinkFor(location.origin, code) : "";
+  return { availability, mode, pin, urls, code, link, cloudError, phones, active, publish, publishLibrary, publishLookup, newPin, takeOver, startCloud, stopCloud };
 }

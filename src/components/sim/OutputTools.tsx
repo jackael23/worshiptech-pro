@@ -1,11 +1,12 @@
 // 2026-12-02 (Jarvis): moved verbatim from WorkflowCanvasSimulator.tsx (review #10, Phase 1: JSX only).
 // No behavior change: state and handlers stay in the Simulator and come in as props.
 import React from "react";
-import { MonitorUp, Music2, ScreenShare, RefreshCw, Lock, X } from "lucide-react";
+import { MonitorUp, Music2, ScreenShare, RefreshCw, Lock, X, Copy } from "lucide-react";
 import { ScheduleItem, LiveState, TextStyle } from "../../types";
 import { LiveMainScreen } from "../LiveScreen";
 import { canUseSecondScreen, loadScreenChoice, ScreenChoice, OutputKind } from "../../lib/liveChannel";
 import { openAccount } from "../../lib/auth";
+import { formatCode } from "../../lib/remoteCloudCore";
 import { TextStyleEditor } from "../TextStyleEditor";
 import { ThemePicker, ThemeScope } from "../ThemePicker";
 import { PresentationTheme, ThemeStore } from "../../lib/presentationThemes";
@@ -202,7 +203,7 @@ export const OutputTools: React.FC<OutputToolsProps> = ({
             <button onClick={() => remote.takeOver()} className="btn btn-sm">Gamitin ang tab na ito</button>
           </div>
         )}
-        {remote.availability === "ready" ? (
+        {remote.availability === "ready" && remote.mode === "lan" ? (
           <div className="space-y-2.5">
             <div className="flex items-end justify-between gap-2">
               <div>
@@ -235,6 +236,60 @@ export const OutputTools: React.FC<OutputToolsProps> = ({
               Hindi bumubukas sa phone? Sa Windows, payagan ang <span className="text-fg">Node.js</span> sa <span className="text-fg">Private network</span> (Windows
               Firewall), at dapat "Private" ang WiFi network ng laptop.
             </p>
+          </div>
+        ) : remote.availability === "ready" && remote.mode === "cloud" ? (
+          // 2026-12-05 (Jarvis): online remote (live site) — room code + link, works on mobile data too
+          <div className="space-y-2.5" data-testid="remote-cloud">
+            <div className="flex items-end justify-between gap-2">
+              <div>
+                <div className="eyebrow mb-1">Code (online)</div>
+                <div className="font-mono text-2xl font-semibold tracking-[0.15em] text-fg" data-testid="remote-code">
+                  {formatCode(remote.code)}
+                </div>
+              </div>
+              <button onClick={() => remote.newPin()} className="btn btn-ghost btn-sm" title="Bagong code — mala-logout ang lahat ng phone" data-testid="remote-new-code">
+                <RefreshCw className="h-3.5 w-3.5" />
+                Bagong code
+              </button>
+            </div>
+            <div>
+              <div className="mb-1">Buksan sa phone (kahit mobile data, hindi kailangan ng parehong WiFi):</div>
+              <div className="flex items-start gap-1.5">
+                <div className="min-w-0 flex-1 select-all break-all rounded bg-surface px-2 py-1 font-mono text-sm text-fg" data-testid="remote-link">
+                  {remote.link}
+                </div>
+                <button
+                  onClick={() => void navigator.clipboard?.writeText(remote.link).catch(() => {})}
+                  className="btn btn-ghost btn-icon btn-sm shrink-0"
+                  title="Kopyahin ang link"
+                  aria-label="Kopyahin ang link"
+                >
+                  <Copy className="h-3.5 w-3.5" />
+                </button>
+              </div>
+              <p className="mt-1">
+                O buksan ang <span className="font-mono text-fg">{location.host}/?remote</span> at i-type ang code.
+              </p>
+            </div>
+            <p>Online ito, kaya kailangan ng internet sa laptop at sa phone. Walang internet? Gamitin ang npm start (parehong WiFi, may PIN).</p>
+            <button onClick={() => void remote.stopCloud()} className="btn btn-ghost btn-sm" data-testid="remote-cloud-stop">
+              I-off ang online remote
+            </button>
+          </div>
+        ) : remote.availability === "cloud-off" ? (
+          <div className="space-y-2" data-testid="remote-cloud-off">
+            <p>
+              Walang local server dito (live site), kaya <span className="text-fg">online</span> ang phone remote: dadaan sa internet, at gagana kahit hindi parehong WiFi
+              ang phone at laptop.
+            </p>
+            {remote.cloudError && (
+              <p role="alert" className="notice-warn">
+                {remote.cloudError}
+              </p>
+            )}
+            <button onClick={() => remote.startCloud()} className="btn btn-primary btn-sm" data-testid="remote-cloud-start">
+              I-on ang online remote
+            </button>
           </div>
         ) : remote.availability === "not-local" ? (
           <p className="notice-warn">Para makita ang PIN, buksan ang app sa laptop gamit ang http://localhost:3000.</p>

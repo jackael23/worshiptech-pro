@@ -16,3 +16,12 @@ export const firebaseConfig = {
 };
 
 export const isFirebaseConfigured = (): boolean => !!(firebaseConfig.apiKey && firebaseConfig.projectId && firebaseConfig.appId);
+
+/**
+ * 2026-12-05 (Jarvis): Realtime Database for the ONLINE phone remote (live site, lib/remoteCloud.ts).
+ * Jack: pagkatapos i-enable ang Realtime Database sa Firebase Console, ilagay ang URL nito sa `.env`:
+ *   VITE_FIREBASE_DATABASE_URL=https://worshiptech-pro-default-rtdb.asia-southeast1.firebasedatabase.app
+ * (hindi ito password). Kapag walang laman, walang online remote at gumagana ang lahat gaya ng dati
+ * (sa web.app: "gumagana lang ang phone remote kapag naka-run ang app sa laptop").
+ */
+export const remoteDatabaseURL: string = (import.meta.env.VITE_FIREBASE_DATABASE_URL || "").trim();

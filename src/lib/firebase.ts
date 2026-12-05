@@ -26,6 +26,8 @@ declare global {
 }
 export const EMULATOR = import.meta.env.VITE_FIREBASE_EMULATOR === "1";
 const config = EMULATOR ? { apiKey: "demo-key", authDomain: "localhost", projectId: "demo-wtp", appId: "demo-app" } : firebaseConfig;
+/** 2026-12-05 (Jarvis): the same config, for the phone remote's own Firebase app (lib/remoteCloud.ts). */
+export const activeFirebaseConfig = config;
 
 /** false = no Firebase config yet: Google login and Team sync stay hidden. */
 export const isFirebaseAvailable = (): boolean => EMULATOR || isFirebaseConfigured();

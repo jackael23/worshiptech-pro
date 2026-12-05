@@ -1,0 +1,95 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "remote": {
+      "$code": {
+        ".write": "auth != null && $code.matches(/^[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{8}$/) && ((!data.exists() && newData.child('owner').val() === auth.uid) || (data.child('owner').val() === auth.uid && !newData.exists()))",
+        ".validate": "newData.hasChildren(['owner', 'createdAt', 'expiresAt'])",
+        "owner": {
+          ".read": "auth != null && data.val() === auth.uid",
+          ".validate": "newData.isString() && (!data.exists() || newData.val() === data.val())"
+        },
+        "createdAt": {
+          ".validate": "newData.isNumber() && (data.exists() ? newData.val() === data.val() : newData.val() === now)"
+        },
+        "expiresAt": {
+          ".read": "auth != null && data.parent().child('owner').val() === auth.uid",
+          ".validate": "newData.isNumber() && (data.exists() ? newData.val() === data.val() : newData.val() <= now + 90000000)"
+        },
+        "hosts": {
+          ".read": "auth != null && (data.parent().child('owner').val() === auth.uid || (data.parent().child('phones').child(auth.uid).exists() && data.parent().child('expiresAt').val() > now))",
+          "$tab": {
+            ".write": "auth != null && root.child('remote').child($code).child('owner').val() === auth.uid",
+            ".validate": "$tab.matches(/^[A-Za-z0-9_-]{1,40}$/) && newData.val() === true"
+          }
+        },
+        "activeTab": {
+          ".read": "auth != null && data.parent().child('owner').val() === auth.uid",
+          ".write": "auth != null && data.parent().child('owner').val() === auth.uid",
+          ".validate": "newData.isString() && newData.val().matches(/^[A-Za-z0-9_-]{1,40}$/)"
+        },
+        "state": {
+          ".read": "auth != null && (data.parent().child('owner').val() === auth.uid || (data.parent().child('phones').child(auth.uid).exists() && data.parent().child('expiresAt').val() > now))",
+          ".write": "auth != null && data.parent().child('owner').val() === auth.uid",
+          ".validate": "newData.isString() && newData.val().length <= 3500000"
+        },
+        "library": {
+          ".read": "auth != null && (data.parent().child('owner').val() === auth.uid || (data.parent().child('phones').child(auth.uid).exists() && data.parent().child('expiresAt').val() > now))",
+          ".write": "auth != null && data.parent().child('owner').val() === auth.uid",
+          ".validate": "newData.isString() && newData.val().length <= 2500000"
+        },
+        "lookup": {
+          ".read": "auth != null && (data.parent().child('owner').val() === auth.uid || (data.parent().child('phones').child(auth.uid).exists() && data.parent().child('expiresAt').val() > now))",
+          ".write": "auth != null && data.parent().child('owner').val() === auth.uid",
+          ".validate": "newData.isString() && newData.val().length <= 600000"
+        },
+        "pics": {
+          ".read": "auth != null && (data.parent().child('owner').val() === auth.uid || (data.parent().child('phones').child(auth.uid).exists() && data.parent().child('expiresAt').val() > now))",
+          "$hash": {
+            ".write": "auth != null && root.child('remote').child($code).child('owner').val() === auth.uid",
+            ".validate": "$hash.matches(/^[a-z0-9]{6,40}$/) && newData.isString() && newData.val().length <= 1500000"
+          }
+        },
+        "phones": {
+          ".read": "auth != null && data.parent().child('owner').val() === auth.uid",
+          "$uid": {
+            ".write": "auth != null && ((auth.uid === $uid && (root.child('remote').child($code).child('expiresAt').val() > now || data.exists())) || (root.child('remote').child($code).child('owner').val() === auth.uid && !newData.exists()))",
+            ".validate": "newData.hasChildren(['joinedAt'])",
+            "online": {
+              ".validate": "newData.val() === true"
+            },
+            "joinedAt": {
+              ".validate": "newData.isNumber() && (data.exists() ? newData.val() === data.val() : newData.val() === now)"
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        },
+        "cmds": {
+          ".read": "auth != null && data.parent().child('owner').val() === auth.uid",
+          "$id": {
+            ".write": "auth != null && ((!data.exists() && newData.child('by').val() === auth.uid && root.child('remote').child($code).child('phones').child(auth.uid).exists() && root.child('remote').child($code).child('expiresAt').val() > now) || (root.child('remote').child($code).child('owner').val() === auth.uid && !newData.exists()))",
+            ".validate": "newData.hasChildren(['by', 'cmd', 'at'])",
+            "by": {
+              ".validate": "newData.isString()"
+            },
+            "cmd": {
+              ".validate": "newData.isString() && newData.val().length <= 4096"
+            },
+            "at": {
+              ".validate": "newData.val() === now"
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    }
+  }
+}

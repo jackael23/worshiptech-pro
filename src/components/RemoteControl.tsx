@@ -16,6 +16,9 @@
  *    Projector or the Stage screen full screen, following the laptop) and "Background ng lyrics"
  *    (one schedule item or the whole schedule; the laptop does the change). Disconnect moved in there.
  * Talks to the local server (remoteServer.ts) — Server-Sent Events in, small POSTs out.
+ * 2026-12-05 (Jarvis): on the live site (no local server) it talks to the ONLINE remote instead
+ *   (lib/remoteCloud.ts, Firebase Realtime Database): the phone types the laptop's 8-character code,
+ *   or opens the link /?remote=CODE. Same tabs and controls; only the connection is different.
  */
 import React, { useCallback, useEffect, useState } from "react";
 import { MoreVertical } from "lucide-react";
@@ -32,6 +35,9 @@ import type { ScreenKind } from "./remote/RemoteScreen";
 import { ScheduleTab } from "./remote/ScheduleTab";
 import { buzz, TABS, liveStateText } from "./remote/shared";
 import type { Tab } from "./remote/shared";
+import { cloudRemoteAvailable, connectCloudPhone, joinCloudCode } from "../lib/remoteCloud";
+import type { CloudPhone } from "../lib/remoteCloud";
+import { isValidCode, normCode } from "../lib/remoteCloudCore";
 
 const TOKEN_KEY = "wtp-remote-token";
 const readToken = () => {
@@ -51,9 +57,38 @@ const writeToken = (t: string) => {
 };
 type Conn = "connecting" | "online" | "reconnecting";
 
+// 2026-12-05: online remote — the code this phone joined (this tab only, like the LAN token)
+const CLOUD_KEY = "wtp-remote-cloud-code";
+const readCloudCode = () => {
+  try {
+    return sessionStorage.getItem(CLOUD_KEY) || "";
+  } catch {
+    return "";
+  }
+};
+const writeCloudCode = (c: string) => {
+  try {
+    if (c) sessionStorage.setItem(CLOUD_KEY, c);
+    else sessionStorage.removeItem(CLOUD_KEY);
+  } catch {
+    /* storage blocked — works until reload */
+  }
+};
+/** Code in the link (?remote=K7QM2XPA), "" = none. */
+const linkCode = () => {
+  const c = normCode(new URLSearchParams(location.search).get("remote") || "");
+  return isValidCode(c) ? c : "";
+};
+type Mode = "detect" | "lan" | "cloud";
+const MSG_CLOUD_ENDED = "Pinalitan ang code sa laptop, o tapos na ang session. Ilagay ang bagong code.";
+
 // ---------------------------------------------------------------- main
 export const RemoteControl: React.FC = () => {
   const [token, setToken] = useState(readToken);
+  // 2026-12-05: "lan" = local server (PIN), "cloud" = online remote (code); "detect" = finding out
+  const [mode, setMode] = useState<Mode>(() => (linkCode() || readCloudCode() ? "cloud" : readToken() ? "lan" : "detect"));
+  const [cloudCode, setCloudCode] = useState(() => (linkCode() && linkCode() !== readCloudCode() ? "" : readCloudCode()));
+  const [phone, setPhone] = useState<CloudPhone | null>(null);
   const [loginMsg, setLoginMsg] = useState("");
   const [snap, setSnap] = useState<RemoteSnapshot | null>(null);
   // 2026-11-08: song titles + Bibles from the laptop, and the latest Bible lookup answer
@@ -93,13 +128,105 @@ export const RemoteControl: React.FC = () => {
   const logout = useCallback((msg = "") => {
     writeToken("");
     setToken("");
+    // 2026-12-05: online — forget the code too
+    writeCloudCode("");
+    setCloudCode("");
     setSnap(null);
     setLoginMsg(msg);
   }, []);
 
+  // 2026-12-05: which way? A local server answers /api/remote/check with JSON; the live site answers index.html.
+  useEffect(() => {
+    if (mode !== "detect") return;
+    let stopped = false;
+    fetch("/api/remote/check", { cache: "no-store" })
+      .then((r) => (r.headers.get("content-type") || "").includes("json"))
+      .catch(() => false)
+      .then((local) => {
+        if (!stopped) setMode(local || !cloudRemoteAvailable() ? "lan" : "cloud");
+      });
+    return () => {
+      stopped = true;
+    };
+  }, [mode]);
+
+  // 2026-12-05: opened from the laptop's link (?remote=CODE) — join right away, no typing
+  const tryCode = useCallback(async (c: string): Promise<string | null> => {
+    const err = await joinCloudCode(c);
+    if (err) return err;
+    writeCloudCode(c);
+    setCloudCode(c);
+    setLoginMsg("");
+    setConn("connecting");
+    try {
+      history.replaceState(null, "", `${location.pathname}?remote`); // a reload uses the saved code
+    } catch {
+      /* ignore */
+    }
+    return null;
+  }, []);
+  useEffect(() => {
+    const c = linkCode();
+    if (mode !== "cloud" || !c || cloudCode) return;
+    let stopped = false;
+    void tryCode(c).then((err) => {
+      if (!stopped && err) setLoginMsg(err);
+    });
+    return () => {
+      stopped = true;
+    };
+  }, [mode, cloudCode, tryCode]);
+
+  // 2026-12-05: online connection
+  useEffect(() => {
+    if (mode !== "cloud" || !cloudCode) return;
+    let closed = false;
+    let p: CloudPhone | null = null;
+    setConn("connecting");
+    connectCloudPhone(cloudCode, {
+      onState: (json) => {
+        try {
+          setSnap(JSON.parse(json) as RemoteSnapshot);
+        } catch {
+          /* ignore */
+        }
+      },
+      onLibrary: (json) => {
+        try {
+          setLibrary(JSON.parse(json) as RemoteLibrary);
+        } catch {
+          /* ignore */
+        }
+      },
+      onLookup: (json) => {
+        try {
+          setLookup(JSON.parse(json) as BibleLookupResult);
+        } catch {
+          /* ignore */
+        }
+      },
+      onHost: setHostOn,
+      onConn: (on) => setConn(on ? "online" : "reconnecting"),
+      onLogout: () => logout(MSG_CLOUD_ENDED),
+    })
+      .then((x) => {
+        if (closed) return x.close(false);
+        p = x;
+        setPhone(x);
+      })
+      .catch(() => {
+        if (!closed) setConn("reconnecting");
+      });
+    return () => {
+      closed = true;
+      p?.close(false);
+      setPhone(null);
+    };
+  }, [mode, cloudCode, logout]);
+
   // live connection
   useEffect(() => {
-    if (!token) return;
+    if (mode !== "lan" || !token) return;
     let stopped = false;
     let again: ReturnType<typeof setTimeout> | null = null;
     const es = new EventSource(`/api/remote/events?token=${encodeURIComponent(token)}`);
@@ -137,11 +264,20 @@ export const RemoteControl: React.FC = () => {
       if (again) clearTimeout(again);
       es.close();
     };
-  }, [token, retry, logout]);
+  }, [mode, token, retry, logout]);
 
   const cmd = useCallback(
     async (c: RemoteCmd) => {
       buzz();
+      // 2026-12-05: online remote
+      if (mode === "cloud") {
+        if (!phone) return setToast("Kumokonekta pa…");
+        const r = await phone.send(c);
+        if (r === "rate") setToast("Dahan-dahan lang 🙂");
+        else if (r === "error") setToast("Hindi natuloy. May internet ba?");
+        else if (r === "ok" && !hostOn) setToast("Buksan ang Simulator sa laptop.");
+        return;
+      }
       try {
         const r = await fetch("/api/remote/cmd", {
           method: "POST",
@@ -156,13 +292,17 @@ export const RemoteControl: React.FC = () => {
         setToast("Hindi maabot ang laptop.");
       }
     },
-    [token, logout],
+    [mode, phone, hostOn, token, logout],
   );
 
-  if (!token)
+  // 2026-12-05: still finding out which way (a fraction of a second)
+  if (mode === "detect") return <div className="min-h-dvh bg-canvas" />;
+  if (mode === "cloud" ? !cloudCode : !token)
     return (
       <PinScreen
+        key={mode + loginMsg}
         message={loginMsg}
+        onCode={mode === "cloud" ? tryCode : undefined}
         onToken={(t) => {
           writeToken(t);
           setToken(t);

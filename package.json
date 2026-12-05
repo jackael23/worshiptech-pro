@@ -11,6 +11,7 @@
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
     "deploy:hosting": "vite build && firebase deploy --only hosting",
+    "deploy:rtdb-rules": "firebase deploy --only database",
     "install-windows-service": "winser -i -a",
     "uninstall-windows-service": "winser -r -x"
   },

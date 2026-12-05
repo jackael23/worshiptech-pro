@@ -38,6 +38,8 @@
 import express, { Express, Request, Response } from "express";
 import crypto from "crypto";
 import os from "os";
+// 2026-12-05 (Jarvis): the command list + check now live in src/lib/remoteCmd.ts (shared with the online remote).
+import { cleanCmd } from "./src/lib/remoteCmd";
 
 const RL = {
   LOGIN_WINDOW_MS: 5 * 60 * 1000,
@@ -49,33 +51,12 @@ const RL = {
   LIBRARY_BODY: "2mb", // 2026-11-08: song titles (up to 5000) + Bible names
   LOOKUP_BODY: "512kb", // 2026-11-08: one Bible chapter (longest: Psalm 119)
   CMD_BODY: "4kb",
-  ALERT_MAX: 200,
   HEARTBEAT_MS: 15000,
   // 2026-12-02 (Jarvis): token expiry (see the note at the top)
   TOKEN_IDLE_MS: 12 * 60 * 60 * 1000, // no open connection and no command for 12 h
   TOKEN_MAX_MS: 24 * 60 * 60 * 1000, // 24 h after login, even if still in use
   MAX_TOKENS: 50, // when full, the oldest login is dropped
 };
-
-const ALLOWED_CMDS = ["next", "prev", "golive", "black", "clear", "logo", "live", "select", "alert", "stage-msg", "add-song", "remove", "move", "bible-lookup", "add-verses", "set-bg", "open-output"] as const;
-type RemoteCmd =
-  | { type: "next" | "prev" | "golive" | "black" | "clear" | "logo" }
-  | { type: "live" | "select"; itemId: string; slide: number }
-  | { type: "alert"; text: string; show: boolean }
-  | { type: "stage-msg"; text: string; show: boolean; blink: boolean }
-  | { type: "add-song"; songId: string; live: boolean }
-  | { type: "remove"; itemId: string }
-  | { type: "move"; itemId: string; dir: "up" | "down" }
-  | { type: "bible-lookup"; reqId: string; bibleId: string; ref?: string; book?: number; chapter?: number }
-  | { type: "add-verses"; bibleId: string; book: number; chapter: number; verses: number[]; live: boolean }
-  | { type: "set-bg"; scope: "item" | "all"; itemId?: string; bgId: string | null }
-  | { type: "open-output"; kind: "main" | "stage" };
-
-/** 2026-11-17: background ids — built-in "bg-…" or a Media upload "img-…" / "vid-…" (same rule as SONG_BG_ID_RE in the app). */
-const BG_ID_RE = /^(bg|img|vid)-[\w-]{1,70}$/;
-/** 2026-11-08: ids from the app (songs "song-1" / "user-…", schedule "sched-…", Bibles "KJV"). */
-const ID_RE = /^[\w.:-]{1,100}$/;
-const intIn = (v: unknown, min: number, max: number) => (Number.isInteger(v) && (v as number) >= min && (v as number) <= max ? (v as number) : null);
 
 /** Host header names a laptop page uses ("localhost:3000", "127.0.0.1:3000", "[::1]:3000"). */
 const LOCAL_HOST_RE = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i;
@@ -103,74 +84,6 @@ function lanUrls(port: number): string[] {
     }
   }
   return out;
-}
-
-/** Validates a command from a phone; returns a clean copy or null. */
-function cleanCmd(raw: unknown): RemoteCmd | null {
-  if (!raw || typeof raw !== "object") return null;
-  const c = raw as Record<string, unknown>;
-  const type = c.type;
-  if (typeof type !== "string" || !(ALLOWED_CMDS as readonly string[]).includes(type)) return null;
-  if (type === "live" || type === "select") {
-    if (typeof c.itemId !== "string" || c.itemId.length > 100) return null;
-    const slide = Number(c.slide);
-    if (!Number.isInteger(slide) || slide < 0 || slide > 10000) return null;
-    return { type, itemId: c.itemId, slide };
-  }
-  if (type === "alert") {
-    if (typeof c.text !== "string") return null;
-    return { type, text: c.text.slice(0, RL.ALERT_MAX), show: c.show === true };
-  }
-  // 2026-11-15 (Mira): Stage screen announcement (musicians only)
-  if (type === "stage-msg") {
-    if (typeof c.text !== "string") return null;
-    return { type, text: c.text.slice(0, RL.ALERT_MAX), show: c.show === true, blink: c.blink === true };
-  }
-  // 2026-11-08 (Mira): schedule + Bible commands
-  if (type === "add-song") {
-    if (typeof c.songId !== "string" || !ID_RE.test(c.songId)) return null;
-    return { type, songId: c.songId, live: c.live === true };
-  }
-  if (type === "remove") {
-    if (typeof c.itemId !== "string" || !ID_RE.test(c.itemId)) return null;
-    return { type, itemId: c.itemId };
-  }
-  if (type === "move") {
-    if (typeof c.itemId !== "string" || !ID_RE.test(c.itemId) || (c.dir !== "up" && c.dir !== "down")) return null;
-    return { type, itemId: c.itemId, dir: c.dir };
-  }
-  if (type === "bible-lookup") {
-    if (typeof c.reqId !== "string" || !/^[\w-]{1,40}$/.test(c.reqId)) return null;
-    if (typeof c.bibleId !== "string" || !ID_RE.test(c.bibleId)) return null;
-    if (typeof c.ref === "string" && c.ref.trim()) return { type, reqId: c.reqId, bibleId: c.bibleId, ref: c.ref.slice(0, 60) };
-    const book = intIn(c.book, 0, 65);
-    const chapter = intIn(c.chapter, 1, 150);
-    if (book === null || chapter === null) return null;
-    return { type, reqId: c.reqId, bibleId: c.bibleId, book, chapter };
-  }
-  if (type === "add-verses") {
-    if (typeof c.bibleId !== "string" || !ID_RE.test(c.bibleId)) return null;
-    const book = intIn(c.book, 0, 65);
-    const chapter = intIn(c.chapter, 1, 150);
-    if (book === null || chapter === null || !Array.isArray(c.verses) || c.verses.length === 0 || c.verses.length > 200) return null;
-    const verses = c.verses.map((v) => intIn(v, 1, 200));
-    if (verses.some((v) => v === null)) return null;
-    return { type, bibleId: c.bibleId, book, chapter, verses: verses as number[], live: c.live === true };
-  }
-  // 2026-11-17: lyrics background from the phone (null = remove it)
-  if (type === "set-bg") {
-    const bgId = c.bgId === null ? null : typeof c.bgId === "string" && BG_ID_RE.test(c.bgId) ? c.bgId : undefined;
-    if (bgId === undefined) return null;
-    if (c.scope === "all") return { type, scope: "all", bgId };
-    if (c.scope !== "item" || typeof c.itemId !== "string" || !ID_RE.test(c.itemId)) return null;
-    return { type, scope: "item", itemId: c.itemId, bgId };
-  }
-  // 2026-11-22 (Mira): open the projector / Stage window ON THE LAPTOP from the phone
-  if (type === "open-output") {
-    if (c.kind !== "main" && c.kind !== "stage") return null;
-    return { type, kind: c.kind };
-  }
-  return { type } as RemoteCmd;
 }
 
 function openSse(res: Response) {
