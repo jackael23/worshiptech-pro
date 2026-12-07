@@ -35,7 +35,7 @@ import { LiveMainScreen } from "./LiveScreen";
 import { StageView, loadStagePrefs, STAGE_PREFS_KEY, StagePrefs } from "./StageScreen";
 import { openOutputWindow, listScreens, ScreenChoice, OutputKind } from "../lib/liveChannel";
 import type { StoredPresentation } from "../lib/presentationStore";
-import { useRemoteHost, scheduleForRemote, tinyPicture, RemoteCmd, RemoteBackground } from "../lib/remoteLink";
+import { useRemoteHost, scheduleForRemote, remoteSlideText, tinyPicture, RemoteCmd, RemoteBackground } from "../lib/remoteLink";
 import { useAuth } from "../lib/auth";
 import { hasFeature, planFromRoles } from "../lib/entitlements";
 import { loadTextStyle, saveTextStyle, resolveTextStyle, sameStyle, keepSlideSizes } from "../lib/textStyle";
@@ -1018,6 +1018,18 @@ export const WorkflowCanvasSimulator: React.FC<WorkflowCanvasSimulatorProps> = (
       case "open-output":
         void handleOpenOutput(true, cmd.kind);
         return true;
+      // 2026-12-08 (Mira): edit / split one slide from the phone — same save as the laptop's ✏️ / F2.
+      // Only when the slide still shows the text the phone saw (the schedule may have changed meanwhile).
+      case "edit-slide": {
+        const item = scheduleRef.current.find((i) => i.id === cmd.itemId);
+        const slide = item?.slides[cmd.slide];
+        if (!item || !slide || remoteSlideText(slide.text) !== cmd.expect) {
+          setSongEditNotice("Hindi na-save ang edit galing sa phone — nagbago na ang slide. Subukan ulit.");
+          return true;
+        }
+        saveSlideEdit(item.id, cmd.slide, cmd.block);
+        return true;
+      }
       default:
         return false;
     }
@@ -1122,7 +1134,11 @@ export const WorkflowCanvasSimulator: React.FC<WorkflowCanvasSimulatorProps> = (
           }
         : null,
       selected: { itemId: currentScheduleItem?.id ?? null, slide: selectedSlideIndex },
-      schedule: scheduleForRemote(scheduleItems),
+      // 2026-12-08 (Mira): + what the phone's ✏️ edit box starts with (same source as the laptop's ✏️ / F2)
+      schedule: scheduleForRemote(scheduleItems, (item, idx) => {
+        const src = slideEditSource(item, idx);
+        return src && { initial: src.initial, savesTo: src.savesTo, hasChords: src.hasChords };
+      }),
       allBg: scheduleBg?.id ?? null,
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps

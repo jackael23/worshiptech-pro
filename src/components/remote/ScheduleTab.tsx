@@ -1,7 +1,9 @@
 // 2026-12-02 (Jarvis): moved verbatim from RemoteControl.tsx (review #10: split the big file). No behavior change.
 import React, { useEffect, useRef, useState } from "react";
-import { Play, Image as ImageIcon, Plus, ArrowUp, ArrowDown, Trash2, X } from "lucide-react";
+import { Play, Image as ImageIcon, Plus, ArrowUp, ArrowDown, Trash2, X, Pencil } from "lucide-react";
 import type { TabProps } from "./shared";
+import { SlideEditDialog } from "../SlideEditDialog";
+import { REMOTE_EDIT_MAX } from "../../lib/remoteLink";
 
 export const ScheduleTab: React.FC<TabProps & { onAdd: () => void }> = ({ snap, cmd, disabled, onAdd }) => {
   const { live, schedule, selected } = snap;
@@ -10,6 +12,8 @@ export const ScheduleTab: React.FC<TabProps & { onAdd: () => void }> = ({ snap, 
   // 2026-11-08 (Mira): "Ayusin" = move / remove items (remove asks once: tap ✕, then "Tanggalin")
   const [editing, setEditing] = useState(false);
   const [confirmId, setConfirmId] = useState<string | null>(null);
+  // 2026-12-08 (Mira): ✏️ = edit / split one slide (same edit box as the laptop; the laptop saves it)
+  const [slideEdit, setSlideEdit] = useState<{ itemId: string; slide: number; title: string; expect: string; edit: NonNullable<(typeof schedule)[number]["slides"][number]["edit"]> } | null>(null);
   useEffect(() => {
     liveRowRef.current?.scrollIntoView({ block: "center" });
   }, []);
@@ -116,6 +120,21 @@ export const ScheduleTab: React.FC<TabProps & { onAdd: () => void }> = ({ snap, 
                         </div>
                         <div className="line-clamp-2 text-sm text-fg">{s.text || (s.hasImage ? "(larawan)" : "")}</div>
                       </div>
+                      {s.edit && (
+                        <button
+                          disabled={disabled}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setSlideEdit({ itemId: item.id, slide: i, title: `Slide ${i + 1} · ${s.label}`, expect: s.text, edit: s.edit! });
+                          }}
+                          onDoubleClick={(e) => e.stopPropagation()}
+                          className="btn btn-ghost btn-icon h-11 w-11 shrink-0"
+                          aria-label={`Edit: ${item.title} — ${s.label}`}
+                          data-testid={`remote-slide-edit-${item.id}-${i}`}
+                        >
+                          <Pencil className="h-4 w-4" />
+                        </button>
+                      )}
                       <button
                         disabled={disabled}
                         onClick={(e) => {
@@ -135,6 +154,20 @@ export const ScheduleTab: React.FC<TabProps & { onAdd: () => void }> = ({ snap, 
           </div>
         );
       })}
+      {slideEdit && (
+        <SlideEditDialog
+          title={slideEdit.title}
+          initial={slideEdit.edit.initial}
+          savesTo={slideEdit.edit.savesTo}
+          hasChords={slideEdit.edit.hasChords}
+          onClose={() => setSlideEdit(null)}
+          onSave={(block) => {
+            // the laptop saves it; the new slides come back with the next snapshot
+            if (block.length <= REMOTE_EDIT_MAX) cmd({ type: "edit-slide", itemId: slideEdit.itemId, slide: slideEdit.slide, block, expect: slideEdit.expect });
+            setSlideEdit(null);
+          }}
+        />
+      )}
     </div>
   );
 };

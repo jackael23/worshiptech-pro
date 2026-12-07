@@ -23,7 +23,10 @@ export type RemoteCmd =
   // 2026-11-17 (Jarvis): lyrics background of one schedule item or of the whole schedule (bgId null = remove)
   | { type: "set-bg"; scope: "item" | "all"; itemId?: string; bgId: string | null }
   // 2026-11-22 (Mira): open the projector / Stage window on the laptop (not on the phone)
-  | { type: "open-output"; kind: "main" | "stage" };
+  | { type: "open-output"; kind: "main" | "stage" }
+  // 2026-12-08 (Mira): edit / split ONE slide from the phone (same as ✏️ / F2 on the laptop; the laptop saves).
+  // `expect` = the slide text the phone saw, so a schedule that changed meanwhile is never edited by mistake.
+  | { type: "edit-slide"; itemId: string; slide: number; block: string; expect: string };
 
 /** 2026-11-17: one background the phone can pick — built-in ("bg-…", drawn from `css`) or a Media upload (tiny `thumb`). */
 export interface RemoteBackground {
@@ -47,6 +50,11 @@ export interface RemoteSlide {
   label: string;
   text: string;
   hasImage?: boolean;
+  /**
+   * 2026-12-08 (Mira): what the phone's edit box starts with (the song's own lines, with [chords]).
+   * Missing = this slide can't be edited (picture slide, empty slide, or an older laptop page).
+   */
+  edit?: { initial: string; savesTo: "song" | "item"; hasChords: boolean };
 }
 
 export interface RemoteSnapshot {
@@ -105,13 +113,29 @@ export async function shrinkPictures(s: string | undefined): Promise<string | un
   return out;
 }
 
-/** Text for the phone's schedule list: no pictures, short text. */
-export function scheduleForRemote(items: ScheduleItem[]): RemoteSnapshot["schedule"] {
+/** The text the phone shows for a slide (also the `expect` of "edit-slide"). */
+export const remoteSlideText = (text: string | undefined) => (text || "").slice(0, 160);
+/** 2026-12-08: longest slide text the phone may send back (the command body is max 4kb). */
+export const REMOTE_EDIT_MAX = 3000;
+
+/** Text for the phone's schedule list: no pictures, short text. `editSource` (2026-12-08) = the laptop's ✏️ source. */
+export function scheduleForRemote(
+  items: ScheduleItem[],
+  editSource?: (item: ScheduleItem, idx: number) => RemoteSlide["edit"] | null,
+): RemoteSnapshot["schedule"] {
   return items.map((it) => ({
     id: it.id,
     title: it.title.replace(/^\d+\.\s*/, ""),
     type: it.type,
-    slides: it.slides.map((s) => ({ label: s.label, text: (s.text || "").slice(0, 160), hasImage: !!s.image || undefined })),
+    slides: it.slides.map((s, i) => {
+      const edit = editSource?.(it, i);
+      return {
+        label: s.label,
+        text: remoteSlideText(s.text),
+        hasImage: !!s.image || undefined,
+        edit: edit && edit.initial.length <= REMOTE_EDIT_MAX ? edit : undefined,
+      };
+    }),
     bg: backgroundIdOf(it),
   }));
 }

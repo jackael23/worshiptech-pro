@@ -48,7 +48,8 @@ const RL = {
   STATE_BODY: "3mb", // snapshot (includes small slide pictures)
   LIBRARY_BODY: "2mb", // 2026-11-08: song titles (up to 5000) + Bible names
   LOOKUP_BODY: "512kb", // 2026-11-08: one Bible chapter (longest: Psalm 119)
-  CMD_BODY: "4kb",
+  CMD_BODY: "16kb", // 2026-12-08: was 4kb — "edit-slide" carries one slide's text (max EDIT_MAX)
+  EDIT_MAX: 3000, // 2026-12-08: one slide's text from the phone (REMOTE_EDIT_MAX in src/lib/remoteLink.ts)
   ALERT_MAX: 200,
   HEARTBEAT_MS: 15000,
   // 2026-12-02 (Jarvis): token expiry (see the note at the top)
@@ -57,7 +58,7 @@ const RL = {
   MAX_TOKENS: 50, // when full, the oldest login is dropped
 };
 
-const ALLOWED_CMDS = ["next", "prev", "golive", "black", "clear", "logo", "live", "select", "alert", "stage-msg", "add-song", "remove", "move", "bible-lookup", "add-verses", "set-bg", "open-output"] as const;
+const ALLOWED_CMDS = ["next", "prev", "golive", "black", "clear", "logo", "live", "select", "alert", "stage-msg", "add-song", "remove", "move", "bible-lookup", "add-verses", "set-bg", "open-output", "edit-slide"] as const;
 type RemoteCmd =
   | { type: "next" | "prev" | "golive" | "black" | "clear" | "logo" }
   | { type: "live" | "select"; itemId: string; slide: number }
@@ -69,7 +70,8 @@ type RemoteCmd =
   | { type: "bible-lookup"; reqId: string; bibleId: string; ref?: string; book?: number; chapter?: number }
   | { type: "add-verses"; bibleId: string; book: number; chapter: number; verses: number[]; live: boolean }
   | { type: "set-bg"; scope: "item" | "all"; itemId?: string; bgId: string | null }
-  | { type: "open-output"; kind: "main" | "stage" };
+  | { type: "open-output"; kind: "main" | "stage" }
+  | { type: "edit-slide"; itemId: string; slide: number; block: string; expect: string };
 
 /** 2026-11-17: background ids — built-in "bg-…" or a Media upload "img-…" / "vid-…" (same rule as SONG_BG_ID_RE in the app). */
 const BG_ID_RE = /^(bg|img|vid)-[\w-]{1,70}$/;
@@ -169,6 +171,14 @@ function cleanCmd(raw: unknown): RemoteCmd | null {
   if (type === "open-output") {
     if (c.kind !== "main" && c.kind !== "stage") return null;
     return { type, kind: c.kind };
+  }
+  // 2026-12-08 (Mira): edit / split one slide from the phone — the laptop checks `expect` and saves
+  if (type === "edit-slide") {
+    if (typeof c.itemId !== "string" || !ID_RE.test(c.itemId)) return null;
+    const slide = intIn(c.slide, 0, 10000);
+    if (slide === null || typeof c.block !== "string" || typeof c.expect !== "string") return null;
+    if (!c.block.trim() || c.block.length > RL.EDIT_MAX || c.expect.length > 200) return null;
+    return { type, itemId: c.itemId, slide, block: c.block, expect: c.expect };
   }
   return { type } as RemoteCmd;
 }
