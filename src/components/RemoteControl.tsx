@@ -34,17 +34,21 @@ import { buzz, TABS, liveStateText } from "./remote/shared";
 import type { Tab } from "./remote/shared";
 
 const TOKEN_KEY = "wtp-remote-token";
+// 2026-12-08 (Mira): the login is remembered on this phone (localStorage), so closing the tab or the browser
+// does not ask for the PIN again (Jack). The server still ends it: 24 h after login, 12 h unused, "Bagong PIN",
+// or a server restart. Was sessionStorage (gone with the tab) — an old copy there is still read once.
 const readToken = () => {
   try {
-    return sessionStorage.getItem(TOKEN_KEY) || "";
+    return localStorage.getItem(TOKEN_KEY) || sessionStorage.getItem(TOKEN_KEY) || "";
   } catch {
     return "";
   }
 };
 const writeToken = (t: string) => {
   try {
-    if (t) sessionStorage.setItem(TOKEN_KEY, t);
-    else sessionStorage.removeItem(TOKEN_KEY);
+    sessionStorage.removeItem(TOKEN_KEY);
+    if (t) localStorage.setItem(TOKEN_KEY, t);
+    else localStorage.removeItem(TOKEN_KEY);
   } catch {
     /* storage blocked — works until reload */
   }

@@ -337,3 +337,8 @@ Done (2026-11-17), code only: NOT yet run against a real Firebase project (Jack 
   → `.../done` → phone `upload-done`; "Gamitin agad" = set-bg sa item / buong schedule. Tested: tsc + build + Playwright
   (laptop + phone pages, real local server; remote unlocked by patching hasFeature in the test browser only): 22/22 +
   size smaller/reset check. NOT tested: real phone over WiFi, big video over slow WiFi, iPhone file picker.
+- 2026-12-08 (Mira): Phone remote — **naaalala ang login sa phone** (Jack: ayaw nang mag-PIN tuwing bubuksan). Token sa
+  localStorage `wtp-remote-token` (dati sessionStorage = nawawala kapag sinara ang tab). Server limits pa rin: 24 h,
+  12 h idle, Bagong PIN, restart; Disconnect sa Menu = kalimutan. Hindi ipinapakita ang PIN sa phone (security: bukas
+  ang WiFi ng simbahan). Tested: tsc + Playwright 8/8 (close tab → walang PIN, Bagong PIN → PIN ulit, lumang token →
+  PIN screen, Disconnect). Next na pinag-usapan: QR code sa laptop para sa unang login.
