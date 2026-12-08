@@ -26,7 +26,9 @@ export type RemoteCmd =
   | { type: "open-output"; kind: "main" | "stage" }
   // 2026-12-08 (Mira): edit / split ONE slide from the phone (same as ✏️ / F2 on the laptop; the laptop saves).
   // `expect` = the slide text the phone saw, so a schedule that changed meanwhile is never edited by mistake.
-  | { type: "edit-slide"; itemId: string; slide: number; block: string; expect: string };
+  | { type: "edit-slide"; itemId: string; slide: number; block: string; expect: string }
+  // 2026-12-08 (Mira): text size of ONE slide from the phone's Live tab (same as the laptop's − / + per slide; 1 = 100%)
+  | { type: "slide-size"; itemId: string; slide: number; scale: number };
 
 /** 2026-11-17: one background the phone can pick — built-in ("bg-…", drawn from `css`) or a Media upload (tiny `thumb`). */
 export interface RemoteBackground {
@@ -55,6 +57,8 @@ export interface RemoteSlide {
    * Missing = this slide can't be edited (picture slide, empty slide, or an older laptop page).
    */
   edit?: { initial: string; savesTo: "song" | "item"; hasChords: boolean };
+  /** 2026-12-08 (Mira): the slide's own text size (missing = 100%) — for the phone's − / + in the Live tab. */
+  size?: number;
 }
 
 export interface RemoteSnapshot {
@@ -133,6 +137,7 @@ export function scheduleForRemote(
         label: s.label,
         text: remoteSlideText(s.text),
         hasImage: !!s.image || undefined,
+        size: s.sizeScale,
         edit: edit && edit.initial.length <= REMOTE_EDIT_MAX ? edit : undefined,
       };
     }),
@@ -183,6 +188,27 @@ export function tinyPicture(src: string, w = 192, h = 108): Promise<string> {
 
 // ---------- laptop side ----------
 
+/**
+ * 2026-12-08 (Mira): a phone uploaded a background — fetch it from the local server, save it in Media
+ * (onUpload), then tell the server so the temp file goes and the phone hears how it ended.
+ */
+async function saveUpload(u: { id: string; name?: unknown; mime?: unknown }, onUpload?: (file: File) => Promise<string>) {
+  const id = encodeURIComponent(u.id);
+  let result: { mediaId?: string; error?: string };
+  try {
+    if (!onUpload) throw new Error("Hindi pa handa ang laptop. Subukan ulit.");
+    const r = await fetch(`/api/remote/upload/${id}`, { cache: "no-store" });
+    if (!r.ok) throw new Error("Hindi makuha ng laptop ang file. Subukan ulit.");
+    const blob = await r.blob();
+    const name = typeof u.name === "string" && u.name ? u.name : "Upload";
+    const file = new File([blob], name, { type: typeof u.mime === "string" ? u.mime : blob.type });
+    result = { mediaId: await onUpload(file) };
+  } catch (e) {
+    result = { error: e instanceof Error && e.message ? e.message : "Hindi na-save sa laptop." };
+  }
+  await fetch(`/api/remote/upload/${id}/done`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(result) }).catch(() => {});
+}
+
 /** 2026-11-16: "locked" = the account's plan has no phone remote (paid feature). */
 export type RemoteAvailability = "checking" | "ready" | "not-local" | "no-server" | "locked";
 
@@ -210,7 +236,12 @@ export interface RemoteHost {
  * checking the account). Not allowed = this tab never connects to the bridge, so phones get
  * "laptop not connected" and no command reaches the Simulator.
  */
-export function useRemoteHost(onCmd: (cmd: RemoteCmd) => void, allowed: boolean | null): RemoteHost {
+export function useRemoteHost(
+  onCmd: (cmd: RemoteCmd) => void,
+  allowed: boolean | null,
+  /** 2026-12-08 (Mira): saves a file a phone uploaded (Media) → its media id; throws a Tagalog message. */
+  onUpload?: (file: File) => Promise<string>,
+): RemoteHost {
   const [availability, setAvailability] = useState<RemoteAvailability>("checking");
   const [pin, setPin] = useState("");
   const [urls, setUrls] = useState<string[]>([]);
@@ -220,6 +251,8 @@ export function useRemoteHost(onCmd: (cmd: RemoteCmd) => void, allowed: boolean 
   const hostIdRef = useRef("");
   const onCmdRef = useRef(onCmd);
   onCmdRef.current = onCmd;
+  const onUploadRef = useRef(onUpload);
+  onUploadRef.current = onUpload;
   const resendRef = useRef<() => void>(() => {});
 
   useEffect(() => {
@@ -264,6 +297,7 @@ export function useRemoteHost(onCmd: (cmd: RemoteCmd) => void, allowed: boolean 
           try {
             const m = JSON.parse(e.data);
             if (m?.type === "cmd" && m.cmd) onCmdRef.current(m.cmd as RemoteCmd);
+            else if (m?.type === "upload" && m.upload && typeof m.upload.id === "string") void saveUpload(m.upload, onUploadRef.current);
             else if (m?.type === "remotes") setPhones(Number(m.count) || 0);
             else if (m?.type === "role") {
               hostIdRef.current = String(m.hostId || "");

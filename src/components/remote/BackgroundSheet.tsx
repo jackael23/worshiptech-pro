@@ -1,10 +1,65 @@
 // 2026-12-02 (Jarvis): moved verbatim from RemoteControl.tsx (review #10: split the big file). No behavior change.
-import React, { useState } from "react";
-import { X, Check } from "lucide-react";
+// 2026-12-08 (Mira): + upload a background picture / video from the phone.
+import React, { useEffect, useRef, useState } from "react";
+import { X, Check, Upload } from "lucide-react";
 import type { RemoteCmd, RemoteSnapshot, RemoteLibrary, RemoteBackground } from "../../lib/remoteLink";
+import { shrinkImage } from "../../lib/imageShrink";
+
+/** 2026-12-08 (Mira): how an upload from this phone ended (server message "upload-done"). */
+export interface UploadDone {
+  id: string;
+  mediaId?: string;
+  error?: string;
+}
+
+const IMAGE_MAX = 25 * 1024 * 1024; // same as the server (remoteServer.ts RL.IMAGE_MAX) and the Media tab
+const VIDEO_MAX = 200 * 1024 * 1024;
+const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
+const VIDEO_TYPES = ["video/mp4", "video/webm"];
+
+type UpState =
+  | { step: "idle" }
+  | { step: "prep" }
+  | { step: "sending"; pct: number }
+  | { step: "saving"; id: string }
+  | { step: "done"; text: string }
+  | { step: "error"; text: string };
+
+/** Sends the file to the laptop with progress; resolves the upload id (the laptop then saves it in Media). */
+function sendFile(token: string, blob: Blob, type: string, name: string, onPct: (pct: number) => void): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const x = new XMLHttpRequest();
+    x.open("POST", "/api/remote/upload");
+    x.setRequestHeader("Content-Type", type);
+    x.setRequestHeader("X-Remote-Token", token);
+    x.setRequestHeader("X-File-Name", encodeURIComponent(name));
+    x.upload.onprogress = (e) => e.lengthComputable && onPct(Math.round((e.loaded / e.total) * 100));
+    x.onload = () => {
+      let j: { id?: string; error?: string } = {};
+      try {
+        j = JSON.parse(x.responseText);
+      } catch {
+        /* not JSON */
+      }
+      if (x.status === 202 && j.id) resolve(j.id);
+      else reject(new Error(j.error || (x.status === 401 ? "Mag-login ulit (PIN)." : "Hindi natuloy ang upload. Subukan ulit.")));
+    };
+    x.onerror = () => reject(new Error("Naputol ang koneksyon sa laptop. Subukan ulit."));
+    x.send(blob);
+  });
+}
 
 /** Lyrics background from the phone: one schedule item, or the whole schedule (every item now + the ones added later). */
-export const BackgroundSheet: React.FC<{ snap: RemoteSnapshot | null; library: RemoteLibrary | null; cmd: (c: RemoteCmd) => void; disabled: boolean; onClose: () => void }> = ({ snap, library, cmd, disabled, onClose }) => {
+export const BackgroundSheet: React.FC<{
+  snap: RemoteSnapshot | null;
+  library: RemoteLibrary | null;
+  cmd: (c: RemoteCmd) => void;
+  disabled: boolean;
+  onClose: () => void;
+  /** 2026-12-08 (Mira): for uploads from this phone */
+  token: string;
+  uploadDone: UploadDone | null;
+}> = ({ snap, library, cmd, disabled, onClose, token, uploadDone }) => {
   const [scope, setScope] = useState<"item" | "all">("item");
   const items = snap?.schedule ?? [];
   // default target: the item on air, else the one selected on the laptop
@@ -45,6 +100,48 @@ export const BackgroundSheet: React.FC<{ snap: RemoteSnapshot | null; library: R
       </button>
     );
   };
+  // ---- 2026-12-08 (Mira): upload a picture / video from this phone to the laptop's Media ----
+  const [up, setUp] = useState<UpState>({ step: "idle" });
+  const [useNow, setUseNow] = useState(true);
+  const fileRef = useRef<HTMLInputElement | null>(null);
+  /** where the new background goes once the laptop saved it (chosen when the upload started) */
+  const applyTo = useRef<{ all: boolean; itemId?: string } | null>(null);
+  const busy = up.step === "prep" || up.step === "sending" || up.step === "saving";
+  const startUpload = async (file: File) => {
+    const video = file.type.startsWith("video/") || /\.(mp4|webm|mov)$/i.test(file.name);
+    applyTo.current = useNow && canPick ? { all, itemId: target?.id } : null;
+    try {
+      let blob: Blob = file;
+      let type = file.type.toLowerCase();
+      if (video) {
+        if (!type) type = /\.webm$/i.test(file.name) ? "video/webm" : /\.mp4$/i.test(file.name) ? "video/mp4" : "";
+        if (!VIDEO_TYPES.includes(type)) throw new Error("MP4 o WebM lang ang puwedeng video (hindi puwede ang .MOV ng iPhone).");
+        if (file.size > VIDEO_MAX) throw new Error("Sobrang laki ng video (max 200 MB).");
+      } else {
+        if (!IMAGE_TYPES.includes(type)) throw new Error("JPG, PNG o WebP lang ang puwedeng larawan.");
+        setUp({ step: "prep" });
+        // smaller before sending (projector size) — quicker on the church WiFi
+        ({ blob, type } = await shrinkImage(file, type));
+        if (blob.size > IMAGE_MAX) throw new Error("Sobrang laki ng larawan (max 25 MB).");
+      }
+      setUp({ step: "sending", pct: 0 });
+      const id = await sendFile(token, blob, type, file.name.replace(/\.[^.]+$/, ""), (pct) => setUp({ step: "sending", pct }));
+      setUp((s) => (s.step === "sending" ? { step: "saving", id } : s));
+    } catch (e) {
+      setUp({ step: "error", text: e instanceof Error ? e.message : "Hindi natuloy ang upload." });
+    }
+  };
+  useEffect(() => {
+    if (!uploadDone || up.step !== "saving" || uploadDone.id !== up.id) return;
+    if (!uploadDone.mediaId) return setUp({ step: "error", text: uploadDone.error || "Hindi na-save sa laptop." });
+    const to = applyTo.current;
+    if (to?.all) cmd({ type: "set-bg", scope: "all", bgId: uploadDone.mediaId });
+    else if (to?.itemId) cmd({ type: "set-bg", scope: "item", itemId: to.itemId, bgId: uploadDone.mediaId });
+    setUp({ step: "done", text: to ? "Na-upload at ginamit na." : "Na-upload! Nasa Media na ng laptop." });
+    // `up` too: a small picture can be saved before this phone hears the 202
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [uploadDone, up]);
+
   const uploads = backgrounds?.filter((b) => b.kind !== "built-in") ?? [];
   const builtIn = backgrounds?.filter((b) => b.kind === "built-in") ?? [];
 
@@ -86,6 +183,43 @@ export const BackgroundSheet: React.FC<{ snap: RemoteSnapshot | null; library: R
 
         {disabled && <p className="notice-warn text-sm">Hindi konektado sa laptop.</p>}
 
+        {/* 2026-12-08 (Mira): upload from this phone (goes to the laptop's Media, like the Media tab's upload) */}
+        <div className="rounded-lg border border-line bg-surface-2 p-3" data-testid="remote-upload">
+          <input
+            ref={fileRef}
+            type="file"
+            accept="image/jpeg,image/png,image/webp,video/mp4,video/webm"
+            className="hidden"
+            data-testid="remote-upload-input"
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              e.target.value = "";
+              if (f) void startUpload(f);
+            }}
+          />
+          <button onClick={() => fileRef.current?.click()} disabled={disabled || busy} className="btn btn-primary h-12 w-full rounded-xl text-sm" data-testid="remote-upload-pick">
+            <Upload className="h-4 w-4" />
+            Mag-upload mula sa phone
+          </button>
+          <label className="mt-2 flex items-center gap-2 text-xs text-fg-muted">
+            <input type="checkbox" checked={useNow} onChange={(e) => setUseNow(e.target.checked)} disabled={busy} className="h-4 w-4" data-testid="remote-upload-use" />
+            Gamitin agad sa {all ? "buong schedule" : target ? `"${target.title}"` : "napiling item"}
+          </label>
+          {up.step === "idle" && <p className="mt-1 text-[11px] text-fg-subtle">Larawan (JPG / PNG / WebP) o video (MP4 / WebM, max 200 MB). Mabagal ang malaking video sa mahinang WiFi.</p>}
+          {up.step === "prep" && <p className="mt-2 text-xs text-fg-muted" role="status">Inihahanda ang larawan…</p>}
+          {up.step === "sending" && (
+            <div className="mt-2" role="status" aria-label={`Ina-upload ${up.pct}%`}>
+              <div className="h-2 overflow-hidden rounded-full bg-surface-3">
+                <div className="h-full bg-accent transition-[width]" style={{ width: `${up.pct}%` }} />
+              </div>
+              <p className="mt-1 text-xs text-fg-muted">Ina-upload… {up.pct}% · huwag munang isara ito</p>
+            </div>
+          )}
+          {up.step === "saving" && <p className="mt-2 text-xs text-fg-muted" role="status">Sine-save sa laptop…</p>}
+          {up.step === "done" && <p className="notice-info mt-2 text-sm" role="status" data-testid="remote-upload-ok">{up.text}</p>}
+          {up.step === "error" && <p className="notice-warn mt-2 text-sm" role="alert" data-testid="remote-upload-error">{up.text}</p>}
+        </div>
+
         {!backgrounds ? (
           <p className="notice-info text-sm">Hinihintay ang listahan ng background mula sa laptop. Kung matagal, i-reload ang app sa laptop.</p>
         ) : (
@@ -104,7 +238,6 @@ export const BackgroundSheet: React.FC<{ snap: RemoteSnapshot | null; library: R
                 {builtIn.map(tile)}
               </div>
             </div>
-            {uploads.length === 0 && <p className="text-xs text-fg-subtle">Para sa sariling larawan o video: i-upload muna sa Media tab ng laptop, tapos lalabas dito.</p>}
           </>
         )}
 

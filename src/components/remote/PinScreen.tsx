@@ -1,3 +1,4 @@
+// 2026-12-08 (Mira): + note that this phone remembers the login.
 // 2026-12-02 (Jarvis): moved verbatim from RemoteControl.tsx (review #10: split the big file). No behavior change.
 import React, { useState } from "react";
 import { MonitorPlay } from "lucide-react";
@@ -56,6 +57,7 @@ export const PinScreen: React.FC<{ onToken: (t: string) => void; message?: strin
         <button type="submit" disabled={pin.length !== 6 || busy} className="btn btn-primary btn-lg h-14 w-full text-base">
           {busy ? "Kumokonekta…" : "Connect"}
         </button>
+        <p className="text-xs text-fg-subtle">Tatandaan ng phone na ito ang login hanggang 24 oras, o hanggang palitan ang PIN sa laptop.</p>
       </form>
     </div>
   );

@@ -34,10 +34,21 @@
  *    or a server restart, and the list grew with every login. Now: 12 h with no open connection
  *    and no command → expired; 24 h after login → expired even if in use (PIN again the next day);
  *    at most 50 tokens (the oldest is dropped). An expired phone gets {type:"logout", reason:"expired"}.
+ *
+ * 2026-12-08 (Mira): a phone can upload a background picture / video to the laptop's Media.
+ *    POST /api/remote/upload            (phone) raw file body, Content-Type = the file type, X-File-Name
+ *                                       (URI-encoded) → kept in a temp file → the tab in charge gets
+ *                                       {type:"upload"} on host-events → 202 {id}
+ *    GET  /api/remote/upload/:id        (laptop) the file, so the tab can save it in Media (PouchDB)
+ *    POST /api/remote/upload/:id/done   (laptop) {mediaId} or {error} → temp file removed → the phone
+ *                                       that sent it gets {type:"upload-done", id, mediaId?, error?}
+ *    Same limits as the laptop's Media tab: pictures 25 MB (the phone shrinks them first), MP4 / WebM 200 MB.
  */
 import express, { Express, Request, Response } from "express";
 import crypto from "crypto";
 import os from "os";
+import fs from "fs";
+import path from "path";
 
 const RL = {
   LOGIN_WINDOW_MS: 5 * 60 * 1000,
@@ -56,9 +67,21 @@ const RL = {
   TOKEN_IDLE_MS: 12 * 60 * 60 * 1000, // no open connection and no command for 12 h
   TOKEN_MAX_MS: 24 * 60 * 60 * 1000, // 24 h after login, even if still in use
   MAX_TOKENS: 50, // when full, the oldest login is dropped
+  // 2026-12-08 (Mira): uploads from the phone (same limits as MEDIA_LIMITS in src/lib/mediaStore.ts)
+  IMAGE_MAX: 25 * 1024 * 1024,
+  VIDEO_MAX: 200 * 1024 * 1024,
+  UPLOADS_MAX: 3, // waiting on this laptop at the same time (one per phone)
+  UPLOAD_TTL_MS: 10 * 60 * 1000, // not saved by the laptop by then → removed, the phone is told
+};
+const UPLOAD_TYPES: Record<string, "image" | "video"> = {
+  "image/jpeg": "image",
+  "image/png": "image",
+  "image/webp": "image",
+  "video/mp4": "video",
+  "video/webm": "video",
 };
 
-const ALLOWED_CMDS = ["next", "prev", "golive", "black", "clear", "logo", "live", "select", "alert", "stage-msg", "add-song", "remove", "move", "bible-lookup", "add-verses", "set-bg", "open-output", "edit-slide"] as const;
+const ALLOWED_CMDS = ["next", "prev", "golive", "black", "clear", "logo", "live", "select", "alert", "stage-msg", "add-song", "remove", "move", "bible-lookup", "add-verses", "set-bg", "open-output", "edit-slide", "slide-size"] as const;
 type RemoteCmd =
   | { type: "next" | "prev" | "golive" | "black" | "clear" | "logo" }
   | { type: "live" | "select"; itemId: string; slide: number }
@@ -71,7 +94,8 @@ type RemoteCmd =
   | { type: "add-verses"; bibleId: string; book: number; chapter: number; verses: number[]; live: boolean }
   | { type: "set-bg"; scope: "item" | "all"; itemId?: string; bgId: string | null }
   | { type: "open-output"; kind: "main" | "stage" }
-  | { type: "edit-slide"; itemId: string; slide: number; block: string; expect: string };
+  | { type: "edit-slide"; itemId: string; slide: number; block: string; expect: string }
+  | { type: "slide-size"; itemId: string; slide: number; scale: number };
 
 /** 2026-11-17: background ids — built-in "bg-…" or a Media upload "img-…" / "vid-…" (same rule as SONG_BG_ID_RE in the app). */
 const BG_ID_RE = /^(bg|img|vid)-[\w-]{1,70}$/;
@@ -180,6 +204,14 @@ function cleanCmd(raw: unknown): RemoteCmd | null {
     if (!c.block.trim() || c.block.length > RL.EDIT_MAX || c.expect.length > 200) return null;
     return { type, itemId: c.itemId, slide, block: c.block, expect: c.expect };
   }
+  // 2026-12-08 (Mira): text size of one slide (0.5–2 = SCALE_MIN / SCALE_MAX in src/lib/textStyle.ts; the laptop rounds it)
+  if (type === "slide-size") {
+    if (typeof c.itemId !== "string" || !ID_RE.test(c.itemId)) return null;
+    const slide = intIn(c.slide, 0, 10000);
+    const scale = Number(c.scale);
+    if (slide === null || !Number.isFinite(scale) || scale < 0.5 || scale > 2) return null;
+    return { type, itemId: c.itemId, slide, scale };
+  }
   return { type } as RemoteCmd;
 }
 
@@ -204,6 +236,21 @@ export function registerRemoteRoutes(app: Express, port: number) {
   const cmdRate = new Map<string, { count: number; at: number }>();
   let lastState = ""; // last snapshot (JSON), sent to phones when they connect
   let lastLibrary = ""; // 2026-11-08: last song list + Bibles (JSON message), sent to phones when they connect
+  // 2026-12-08 (Mira): files from phones waiting for the laptop tab to save them in Media
+  const uploads = new Map<string, { file: string; mime: string; name: string; size: number; token: string; at: number; ready: boolean }>();
+  let uploadDir = "";
+  const uploadPath = (id: string) => {
+    if (!uploadDir) uploadDir = fs.mkdtempSync(path.join(os.tmpdir(), "wtp-remote-upload-"));
+    return path.join(uploadDir, id);
+  };
+  /** Removes an upload (temp file too) and tells the phone that sent it how it ended. */
+  const endUpload = (id: string, result: { mediaId?: string; error?: string } | null) => {
+    const u = uploads.get(id);
+    if (!u) return;
+    uploads.delete(id);
+    fs.rm(u.file, { force: true }, () => {});
+    if (result) remotes.forEach((t, r) => t === u.token && send(r, { type: "upload-done", id, ...result }));
+  };
 
   const log = () => {
     console.log(`📱 Phone remote PIN: ${pin}`);
@@ -252,6 +299,7 @@ export function registerRemoteRoutes(app: Express, port: number) {
     if (dropped) counts();
     for (const [k, v] of loginTries) if (now >= v.resetAt) loginTries.delete(k);
     for (const k of cmdRate.keys()) if (!tokens.has(k)) cmdRate.delete(k);
+    for (const [id, u] of uploads) if (u.ready && now - u.at > RL.UPLOAD_TTL_MS) endUpload(id, { error: "Hindi na-save ng laptop ang upload. Subukan ulit." });
   }, RL.HEARTBEAT_MS).unref();
 
   const localOnly = (req: Request, res: Response, next: () => void) => {
@@ -409,6 +457,80 @@ export function registerRemoteRoutes(app: Express, port: number) {
     if (!cmd) return res.status(400).json({ error: "Hindi kilalang command." });
     if (!activeHost) return res.status(409).json({ error: "Buksan ang Simulator sa laptop." });
     send(activeHost, { type: "cmd", cmd }); // only the tab in charge runs phone commands
+    res.status(204).end();
+  });
+
+  // ----- 2026-12-08 (Mira): background upload from a phone -----
+  app.post("/api/remote/upload", (req, res) => {
+    const token = tokenOf(req);
+    if (!tokenOk(token)) return res.status(401).json({ error: "Mag-login ulit (PIN)." });
+    if (!activeHost) return res.status(409).json({ error: "Buksan ang Simulator sa laptop." });
+    const mime = String(req.get("Content-Type") || "").split(";")[0].trim().toLowerCase();
+    const kind = UPLOAD_TYPES[mime];
+    if (!kind) return res.status(415).json({ error: "JPG, PNG, WebP, MP4 o WebM lang ang puwede." });
+    const max = kind === "video" ? RL.VIDEO_MAX : RL.IMAGE_MAX;
+    const size = Number(req.get("Content-Length"));
+    if (!Number.isInteger(size) || size <= 0) return res.status(411).json({ error: "Walang laman ang file." });
+    if (size > max) return res.status(413).json({ error: kind === "video" ? "Sobrang laki (max 200 MB bawat video)." : "Sobrang laki (max 25 MB)." });
+    if ([...uploads.values()].some((u) => u.token === token)) return res.status(429).json({ error: "May ina-upload pa. Hintayin muna matapos." });
+    if (uploads.size >= RL.UPLOADS_MAX) return res.status(429).json({ error: "Maraming upload ngayon. Subukan ulit mamaya." });
+    let name = "";
+    try {
+      name = decodeURIComponent(String(req.get("X-File-Name") || ""));
+    } catch {
+      /* bad encoding → default name */
+    }
+    name = name.replace(/[\u0000-\u001f<>]/g, "").trim().slice(0, 80) || (kind === "video" ? "Video" : "Larawan");
+
+    const id = crypto.randomBytes(12).toString("hex");
+    const file = uploadPath(id);
+    uploads.set(id, { file, mime, name, size, token, at: Date.now(), ready: false });
+    const out = fs.createWriteStream(file, { flags: "wx" });
+    let got = 0;
+    let over = false;
+    const fail = (status: number, error: string) => {
+      if (over) return;
+      over = true;
+      req.unpipe(out);
+      out.destroy();
+      endUpload(id, null);
+      if (!res.headersSent) res.status(status).set("Connection", "close").json({ error });
+    };
+    req.on("data", (c: Buffer) => {
+      got += c.length;
+      if (got > size) fail(413, "Mas malaki ang file kaysa sinabi.");
+    });
+    req.on("aborted", () => fail(400, "Naputol ang upload."));
+    out.on("error", () => fail(500, "Hindi ma-save sa laptop."));
+    out.on("finish", () => {
+      if (over) return;
+      if (got !== size) return fail(400, "Naputol ang upload.");
+      const u = uploads.get(id);
+      if (!u) return fail(500, "Hindi ma-save sa laptop.");
+      if (!activeHost) return fail(409, "Buksan ang Simulator sa laptop.");
+      over = true;
+      u.ready = true;
+      u.at = Date.now();
+      send(activeHost, { type: "upload", upload: { id, name, mime, size } });
+      res.status(202).json({ id });
+    });
+    req.pipe(out);
+  });
+
+  app.get("/api/remote/upload/:id", localOnly, (req, res) => {
+    const u = uploads.get(req.params.id);
+    if (!u || !u.ready) return res.status(404).end();
+    res.set({ "Content-Type": u.mime, "Content-Length": String(u.size), "Cache-Control": "no-store" });
+    fs.createReadStream(u.file)
+      .on("error", () => res.destroy())
+      .pipe(res);
+  });
+
+  app.post("/api/remote/upload/:id/done", localOnly, express.json({ limit: "2kb" }), (req, res) => {
+    if (!uploads.get(req.params.id)?.ready) return res.status(404).end();
+    const mediaId = typeof req.body?.mediaId === "string" && BG_ID_RE.test(req.body.mediaId) ? req.body.mediaId : undefined;
+    const error = typeof req.body?.error === "string" ? req.body.error.slice(0, 200) : undefined;
+    endUpload(req.params.id, mediaId ? { mediaId } : { error: error || "Hindi na-save sa laptop." });
     res.status(204).end();
   });
 }

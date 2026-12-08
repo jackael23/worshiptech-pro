@@ -63,7 +63,7 @@ Keep this file up to date as work progresses (see "Progress log" at the bottom).
 - `src/components/TeamSyncPanel.tsx` — Team sync UI, Songs tab only
 - `firestore.rules` — only a team's members (by Google email) can read / write its songs
 - `src/lib/scheduleStore.ts` — schedule saved in local PouchDB `wtp-schedule` (not synced)
-- `src/lib/remoteLink.ts` — laptop ("host") side of the phone remote
+- `src/lib/remoteLink.ts` — laptop ("host") side of the phone remote (2026-12-08: + saves phone uploads via `onUpload`)
 - `bibles/` — public-domain Bible files (`.wtp-bible.json`)
 
 ## Conventions
@@ -328,3 +328,17 @@ Done (2026-11-17), code only: NOT yet run against a real Firebase project (Jack 
   `__BUILD_TIME__` → `src/lib/buildInfo.ts` `buildLabel()` (Manila time). Para makita agad kung bago ang live site
   (Ctrl+Shift+R muna). Tested: tsc + vite build + Playwright on `vite preview` (desktop footer shows, phone footer
   hidden, Account window shows it). Live site NOT checked: this session's network blocks worshiptech-pro.web.app.
+- 2026-12-08 (Mira): Phone remote — **laki ng text** sa Live tab (A− / % / A+ sa ilalim ng Black / Clear / Logo): slide na
+  naka-LIVE, o ang napiling slide sa laptop kung walang live. Command `slide-size` { itemId, slide, scale 0.5–2 } →
+  laptop `handleSlideScale` (My Song: naka-save sa kanta). May paalala kapag pinipigil ng auto-fit o hindi kasya.
+  **Upload ng background mula sa phone** (Menu → Background ng lyrics → "Mag-upload mula sa phone"): pictures liniliitan
+  sa phone muna; MP4 / WebM max 200 MB (hindi .MOV). `POST /api/remote/upload` (raw body → temp file) → laptop tab
+  kinukuha (`GET /api/remote/upload/:id`, localhost) → Media (`addImageFile` / `addVideoFile`, parehong max ng Media tab)
+  → `.../done` → phone `upload-done`; "Gamitin agad" = set-bg sa item / buong schedule. Tested: tsc + build + Playwright
+  (laptop + phone pages, real local server; remote unlocked by patching hasFeature in the test browser only): 22/22 +
+  size smaller/reset check. NOT tested: real phone over WiFi, big video over slow WiFi, iPhone file picker.
+- 2026-12-08 (Mira): Phone remote — **naaalala ang login sa phone** (Jack: ayaw nang mag-PIN tuwing bubuksan). Token sa
+  localStorage `wtp-remote-token` (dati sessionStorage = nawawala kapag sinara ang tab). Server limits pa rin: 24 h,
+  12 h idle, Bagong PIN, restart; Disconnect sa Menu = kalimutan. Hindi ipinapakita ang PIN sa phone (security: bukas
+  ang WiFi ng simbahan). Tested: tsc + Playwright 8/8 (close tab → walang PIN, Bagong PIN → PIN ulit, lumang token →
+  PIN screen, Disconnect). Next na pinag-usapan: QR code sa laptop para sa unang login.
