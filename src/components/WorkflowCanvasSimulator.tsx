@@ -44,7 +44,7 @@ import { canSplit, countPieces, editedSlides, replaceSlideInLyrics, slideRawText
 import { DEFAULT_BG_SETTINGS } from "./MediaLibrary";
 import { ThemeScope } from "./ThemePicker";
 import { ItemBg, PresentationTheme, ThemeStore, findTheme, loadThemeStore, resolveThemeBg, saveThemeStore, themeFromItem } from "../lib/presentationThemes";
-import { isVideoId, listMedia, watchMedia } from "../lib/mediaStore";
+import { isVideoId, listMedia, watchMedia, addImageFile, addVideoFile, MEDIA_LIMITS } from "../lib/mediaStore";
 import { useLogoFrame, withLogo } from "../lib/logoStore";
 import { LogoSettingsModal } from "./LogoSettingsModal";
 import { usePanelLayout, dragColumns, toShares, gridColumns, dragSchedList } from "../lib/panelLayout";
@@ -1030,16 +1030,36 @@ export const WorkflowCanvasSimulator: React.FC<WorkflowCanvasSimulatorProps> = (
         saveSlideEdit(item.id, cmd.slide, cmd.block);
         return true;
       }
+      // 2026-12-08 (Mira): − / + text size from the phone's Live tab — same as the laptop's per-slide size
+      case "slide-size": {
+        const item = scheduleRef.current.find((i) => i.id === cmd.itemId);
+        if (item?.slides[cmd.slide]) handleSlideScale(item.id, cmd.slide, cmd.scale);
+        return true;
+      }
       default:
         return false;
     }
   };
+  /** 2026-12-08 (Mira): background picture / video uploaded from the phone → Media (same limits as the Media tab). */
+  const saveRemoteUpload = async (file: File): Promise<string> => {
+    const video = file.type.startsWith("video/");
+    const { items } = await listMedia();
+    const count = items.filter((m) => m.kind === (video ? "video" : "image")).length;
+    const max = video ? MEDIA_LIMITS.MAX_VIDEOS : MEDIA_LIMITS.MAX_IMAGES;
+    if (count >= max) throw new Error(`Puno na ang ${video ? "videos" : "larawan"} sa Media ng laptop (max ${max}). Mag-delete muna doon.`);
+    return video ? addVideoFile(file) : addImageFile(file);
+  };
   // 2026-11-16: phone remote is a paid feature (Basic / Pro) — lib/entitlements.ts
   const auth = useAuth();
   const remoteAllowed = auth.status === "loading" ? null : hasFeature(planFromRoles(auth.roles), "remote");
-  const remote = useRemoteHost((cmd) => {
-    if (!handleRemoteScheduleCmd(cmd)) handleRemoteCmd(cmd);
-  }, remoteAllowed);
+  const remote = useRemoteHost(
+    (cmd) => {
+      if (!handleRemoteScheduleCmd(cmd)) handleRemoteCmd(cmd);
+    },
+    remoteAllowed,
+    // 2026-12-08 (Mira): background picture / video uploaded from the phone → Media, same as the Media tab's upload
+    saveRemoteUpload,
+  );
   // 2026-11-17: Media uploads for the phone's Background picker — a tiny JPEG of each (the files stay here)
   const [remoteUploads, setRemoteUploads] = useState<RemoteBackground[]>([]);
   useEffect(() => {

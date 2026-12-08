@@ -21,7 +21,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { MoreVertical } from "lucide-react";
 import type { RemoteCmd, RemoteSnapshot, RemoteLibrary, BibleLookupResult } from "../lib/remoteLink";
 import { AlertTab } from "./remote/AlertTab";
-import { BackgroundSheet } from "./remote/BackgroundSheet";
+import { BackgroundSheet, type UploadDone } from "./remote/BackgroundSheet";
 import { ChordsTab } from "./remote/ChordsTab";
 import { LibraryTab } from "./remote/LibraryTab";
 import { LiveTab } from "./remote/LiveTab";
@@ -67,6 +67,7 @@ export const RemoteControl: React.FC = () => {
   const [retry, setRetry] = useState(0);
   // 2026-11-17: top-right menu, Background picker, and "Gawing screen" (remembered for this tab, so a TV that reloads stays a screen)
   const [sheet, setSheet] = useState<null | "menu" | "bg">(null);
+  const [uploadDone, setUploadDone] = useState<UploadDone | null>(null); // 2026-12-08: background upload from this phone
   const [screen, setScreenState] = useState<ScreenKind | null>(readScreen);
   const setScreen = (k: ScreenKind | null) => {
     writeScreen(k);
@@ -111,6 +112,8 @@ export const RemoteControl: React.FC = () => {
         else if (m.type === "library") setLibrary(m.library as RemoteLibrary);
         else if (m.type === "lookup") setLookup(m.result as BibleLookupResult);
         else if (m.type === "host") setHostOn(!!m.connected);
+        else if (m.type === "upload-done" && typeof m.id === "string")
+          setUploadDone({ id: m.id, mediaId: typeof m.mediaId === "string" ? m.mediaId : undefined, error: typeof m.error === "string" ? m.error : undefined });
         // 2026-12-02 (Jarvis): reason "expired" = the login is over 24 h old (or the oldest of 50)
         else if (m.type === "logout")
           logout(m.reason === "expired" ? "Nag-expire ang login. Ilagay ulit ang PIN." : "Pinalitan ang PIN sa laptop. Ilagay ang bagong PIN.");
@@ -255,7 +258,7 @@ export const RemoteControl: React.FC = () => {
           }}
         />
       )}
-      {sheet === "bg" && <BackgroundSheet snap={snap} library={library} cmd={cmd} disabled={disabled} onClose={() => setSheet(null)} />}
+      {sheet === "bg" && <BackgroundSheet snap={snap} library={library} cmd={cmd} disabled={disabled} onClose={() => setSheet(null)} token={token} uploadDone={uploadDone} />}
       {screen && <RemoteScreen kind={screen} live={live} waiting={status.text} connected={!disabled} onExit={() => setScreen(null)} />}
 
       {/* bottom tabs — 2026-11-16 (Sanctuary): a floating pill with text tabs (mockup); all 6 tabs stay */}
