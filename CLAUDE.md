@@ -350,3 +350,12 @@ Done (2026-11-17), code only: NOT yet run against a real Firebase project (Jack 
   Playwright (laptop + phone pages, local dev server, remote unlocked by patching hasFeature in the test browser only):
   save / LIVE / Add, chords + key, duplicate-title hint, confirm bago itapon ang draft, bad commands 400, 10k multibyte
   song ok, naka-save pa rin pagka-reload ng laptop. NOT tested: real phone over WiFi, iPhone keyboard.
+- 2026-12-09 (Mira): Phone remote — **QR code** sa laptop (Output → Phone remote) para sa unang login: link =
+  `http://<LAN-IP>:3000/?remote#pin=123456` → bubukas ang remote sa phone at kusang magla-login. Nasa `#hash` ang PIN (hindi
+  napapadala sa server / logs) at binubura agad ng phone sa address bar (`history.replaceState`); `hashchange` din kapag bukas
+  na ang remote tab. Lumang QR (pagka-New PIN) → "Luma na ang QR code". Kapag maraming address, i-click ang address = iyon ang
+  nasa QR (default: 192.168.x.x). `src/components/sim/RemoteQr.tsx` (dependency `qrcode-generator`, MIT, SVG rects, itim sa
+  puti kahit dark theme). Tested: tsc + build + Playwright (laptop + Pixel 7 emulation, local dev server, remote unlocked by
+  patching hasFeature in the test browser only; QR na-decode gamit ang jsQR): 13/13 — tamang link + PIN, isang login lang,
+  nabura ang hash, naalala ang login, sumusunod sa New PIN, lumang QR → mensahe, scan habang bukas ang tab, pag-type ng PIN
+  gumagana pa rin. NOT tested: totoong phone camera (Android / iPhone) sa WiFi ng simbahan.

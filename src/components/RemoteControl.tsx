@@ -55,9 +55,36 @@ const writeToken = (t: string) => {
 };
 type Conn = "connecting" | "online" | "reconnecting";
 
+// 2026-12-09 (Mira): QR code on the laptop = `/?remote#pin=123456`. Read the PIN once, then take it out of the
+// address bar (and this history entry) at once, so it is not left on screen, in a bookmark or in a shared link.
+const takePinFromLink = (): string => {
+  try {
+    const m = /(?:^#|&)pin=(\d{6})(?:&|$)/.exec(window.location.hash);
+    if (window.location.hash) history.replaceState(null, "", window.location.pathname + window.location.search);
+    return m ? m[1] : "";
+  } catch {
+    return "";
+  }
+};
+
 // ---------------------------------------------------------------- main
 export const RemoteControl: React.FC = () => {
   const [token, setToken] = useState(readToken);
+  // 2026-12-09: PIN from the QR link. Used only when this phone has no (valid) login; an old login that turns
+  // out to be expired falls back to the PIN screen, which then uses it.
+  const [linkPin, setLinkPin] = useState(takePinFromLink);
+  const [linkScan, setLinkScan] = useState(0); // new key for the PIN screen = it tries the new PIN
+  useEffect(() => {
+    // QR scanned while this page is already open at the same address: only the #hash changes (no reload)
+    const onHash = () => {
+      const p = takePinFromLink();
+      if (!p) return;
+      setLinkPin(p);
+      setLinkScan((n) => n + 1);
+    };
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, []);
   const [loginMsg, setLoginMsg] = useState("");
   const [snap, setSnap] = useState<RemoteSnapshot | null>(null);
   // 2026-11-08: song titles + Bibles from the laptop, and the latest Bible lookup answer
@@ -169,7 +196,10 @@ export const RemoteControl: React.FC = () => {
   if (!token)
     return (
       <PinScreen
+        key={linkScan}
         message={loginMsg}
+        autoPin={linkPin}
+        onAutoPinUsed={() => setLinkPin("")}
         onToken={(t) => {
           writeToken(t);
           setToken(t);
