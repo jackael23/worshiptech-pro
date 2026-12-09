@@ -51,7 +51,7 @@ import { usePanelLayout, dragColumns, toShares, gridColumns, dragSchedList } fro
 import { ResizeHandle } from "./ResizeHandle";
 import { loadSongsFromDb, reloadSongs, saveSongsDiff, watchSongs } from "../lib/songsDb";
 import type { StoredSong, SongDraft } from "../lib/mySongsStore";
-import { toSongItem, USER_SONG_BACKGROUND, slideSizeKey } from "../lib/mySongsStore";
+import { toSongItem, USER_SONG_BACKGROUND, slideSizeKey, sanitizeSong, MY_SONGS_LIMITS } from "../lib/mySongsStore";
 import { resolveSongBackground } from "../lib/songBackground";
 import { listBibles, getBible, watchBibles, type WtpBible, type BibleMeta } from "../lib/bibleStore";
 import { lookupVerses, passageFor } from "../lib/bibleLookup";
@@ -1034,6 +1034,33 @@ export const WorkflowCanvasSimulator: React.FC<WorkflowCanvasSimulatorProps> = (
       case "slide-size": {
         const item = scheduleRef.current.find((i) => i.id === cmd.itemId);
         if (item?.slides[cmd.slide]) handleSlideScale(item.id, cmd.slide, cmd.scale);
+        return true;
+      }
+      // 2026-12-09 (Mira): new My Song typed on the phone — saved like "+ New song" here, then Add / LIVE if asked
+      case "new-song": {
+        const prevSongs = songsRef.current;
+        if (!prevSongs) {
+          setSongEditNotice("Hindi ma-save ang bagong kanta galing sa phone — hindi mabuksan ang My Songs sa browser na ito.");
+          return true;
+        }
+        if (prevSongs.length >= MY_SONGS_LIMITS.MAX_SONGS) {
+          setSongEditNotice(`Hindi na-save ang "${cmd.title}" galing sa phone — puno na ang My Songs (max ${MY_SONGS_LIMITS.MAX_SONGS}).`);
+          return true;
+        }
+        const song = sanitizeSong({ title: cmd.title, author: cmd.author, key: cmd.key, lyrics: cmd.lyrics });
+        if (!song) {
+          setSongEditNotice(`Hindi na-save ang "${cmd.title}" galing sa phone — walang lyrics na mapapakita.`);
+          return true;
+        }
+        const next = [...prevSongs, song];
+        applySongs(next); // the phone's Library list follows (songsTick)
+        saveSongsDiff(prevSongs, next)
+          .then((ok) => setSongEditNotice(ok ? `Bagong kanta galing sa phone: "${song.title}" (nasa My Songs na).` : `Hindi na-save sa My Songs ang "${song.title}" galing sa phone. Subukan ulit.`))
+          .catch(() => setSongEditNotice(`Hindi na-save sa My Songs ang "${song.title}" galing sa phone. Subukan ulit.`));
+        if (cmd.then !== "none") {
+          const item = handleAddSongToSchedule(toSongItem(song));
+          if (cmd.then === "live") goLiveAt(item, 0);
+        }
         return true;
       }
       default:

@@ -28,7 +28,9 @@ export type RemoteCmd =
   // `expect` = the slide text the phone saw, so a schedule that changed meanwhile is never edited by mistake.
   | { type: "edit-slide"; itemId: string; slide: number; block: string; expect: string }
   // 2026-12-08 (Mira): text size of ONE slide from the phone's Live tab (same as the laptop's − / + per slide; 1 = 100%)
-  | { type: "slide-size"; itemId: string; slide: number; scale: number };
+  | { type: "slide-size"; itemId: string; slide: number; scale: number }
+  // 2026-12-09 (Mira): new My Song typed on the phone; the laptop saves it, then adds it to the schedule / LIVE if asked
+  | { type: "new-song"; title: string; author: string; key: string; lyrics: string; then: "none" | "add" | "live" };
 
 /** 2026-11-17: one background the phone can pick — built-in ("bg-…", drawn from `css`) or a Media upload (tiny `thumb`). */
 export interface RemoteBackground {
@@ -121,6 +123,8 @@ export async function shrinkPictures(s: string | undefined): Promise<string | un
 export const remoteSlideText = (text: string | undefined) => (text || "").slice(0, 160);
 /** 2026-12-08: longest slide text the phone may send back (the command body is max 4kb). */
 export const REMOTE_EDIT_MAX = 3000;
+/** 2026-12-09 (Mira): new song from the phone — same as MY_SONGS_LIMITS (the server checks these too). */
+export const REMOTE_SONG_LIMITS = { TITLE: 120, FIELD: 80, LYRICS: 10000 };
 
 /** Text for the phone's schedule list: no pictures, short text. `editSource` (2026-12-08) = the laptop's ✏️ source. */
 export function scheduleForRemote(

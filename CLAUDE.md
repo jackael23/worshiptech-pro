@@ -342,3 +342,11 @@ Done (2026-11-17), code only: NOT yet run against a real Firebase project (Jack 
   12 h idle, Bagong PIN, restart; Disconnect sa Menu = kalimutan. Hindi ipinapakita ang PIN sa phone (security: bukas
   ang WiFi ng simbahan). Tested: tsc + Playwright 8/8 (close tab → walang PIN, Bagong PIN → PIN ulit, lumang token →
   PIN screen, Disconnect). Next na pinag-usapan: QR code sa laptop para sa unang login.
+- 2026-12-09 (Mira): Phone remote — **bagong kanta mula sa phone** (Library → Songs → "+ Bago" sa tabi ng search; ang
+  na-search ang nagiging Title). `remote/NewSongSheet.tsx`: Title, Key, Author, Lyrics (parehong rules ng laptop) →
+  I-save / Add / LIVE. Command `new-song` { title ≤120, author, key, lyrics ≤10,000, then: none | add | live }
+  (`cleanCmd`; `CMD_BODY` 16kb → 48kb para sa mahabang kanta na may ñ / emoji) → laptop `case "new-song"`:
+  `sanitizeSong` + `saveSongsDiff` sa My Songs, notice sa laptop, tapos Add / LIVE kung pinili. Tested: tsc + build +
+  Playwright (laptop + phone pages, local dev server, remote unlocked by patching hasFeature in the test browser only):
+  save / LIVE / Add, chords + key, duplicate-title hint, confirm bago itapon ang draft, bad commands 400, 10k multibyte
+  song ok, naka-save pa rin pagka-reload ng laptop. NOT tested: real phone over WiFi, iPhone keyboard.
