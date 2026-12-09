@@ -59,8 +59,12 @@ const RL = {
   STATE_BODY: "3mb", // snapshot (includes small slide pictures)
   LIBRARY_BODY: "2mb", // 2026-11-08: song titles (up to 5000) + Bible names
   LOOKUP_BODY: "512kb", // 2026-11-08: one Bible chapter (longest: Psalm 119)
-  CMD_BODY: "16kb", // 2026-12-08: was 4kb — "edit-slide" carries one slide's text (max EDIT_MAX)
+  CMD_BODY: "48kb", // 2026-12-09: was 16kb — "new-song" carries a whole song (10,000 chars, up to 4 bytes each in UTF-8)
   EDIT_MAX: 3000, // 2026-12-08: one slide's text from the phone (REMOTE_EDIT_MAX in src/lib/remoteLink.ts)
+  // 2026-12-09 (Mira): a new song typed on the phone — same limits as MY_SONGS_LIMITS in src/lib/mySongsStore.ts
+  SONG_TITLE_MAX: 120,
+  SONG_FIELD_MAX: 80,
+  SONG_LYRICS_MAX: 10000,
   ALERT_MAX: 200,
   HEARTBEAT_MS: 15000,
   // 2026-12-02 (Jarvis): token expiry (see the note at the top)
@@ -81,7 +85,7 @@ const UPLOAD_TYPES: Record<string, "image" | "video"> = {
   "video/webm": "video",
 };
 
-const ALLOWED_CMDS = ["next", "prev", "golive", "black", "clear", "logo", "live", "select", "alert", "stage-msg", "add-song", "remove", "move", "bible-lookup", "add-verses", "set-bg", "open-output", "edit-slide", "slide-size"] as const;
+const ALLOWED_CMDS = ["next", "prev", "golive", "black", "clear", "logo", "live", "select", "alert", "stage-msg", "add-song", "remove", "move", "bible-lookup", "add-verses", "set-bg", "open-output", "edit-slide", "slide-size", "new-song"] as const;
 type RemoteCmd =
   | { type: "next" | "prev" | "golive" | "black" | "clear" | "logo" }
   | { type: "live" | "select"; itemId: string; slide: number }
@@ -95,7 +99,8 @@ type RemoteCmd =
   | { type: "set-bg"; scope: "item" | "all"; itemId?: string; bgId: string | null }
   | { type: "open-output"; kind: "main" | "stage" }
   | { type: "edit-slide"; itemId: string; slide: number; block: string; expect: string }
-  | { type: "slide-size"; itemId: string; slide: number; scale: number };
+  | { type: "slide-size"; itemId: string; slide: number; scale: number }
+  | { type: "new-song"; title: string; author: string; key: string; lyrics: string; then: "none" | "add" | "live" };
 
 /** 2026-11-17: background ids — built-in "bg-…" or a Media upload "img-…" / "vid-…" (same rule as SONG_BG_ID_RE in the app). */
 const BG_ID_RE = /^(bg|img|vid)-[\w-]{1,70}$/;
@@ -211,6 +216,16 @@ function cleanCmd(raw: unknown): RemoteCmd | null {
     const scale = Number(c.scale);
     if (slide === null || !Number.isFinite(scale) || scale < 0.5 || scale > 2) return null;
     return { type, itemId: c.itemId, slide, scale };
+  }
+  // 2026-12-09 (Mira): new My Song typed on the phone (the laptop saves it; "add" / "live" = also put it in the schedule)
+  if (type === "new-song") {
+    if (typeof c.title !== "string" || typeof c.lyrics !== "string") return null;
+    const title = c.title.trim();
+    const lyrics = c.lyrics.replace(/\r\n?/g, "\n");
+    if (!title || title.length > RL.SONG_TITLE_MAX || !lyrics.trim() || lyrics.length > RL.SONG_LYRICS_MAX) return null;
+    const field = (v: unknown) => (typeof v === "string" ? v.trim().slice(0, RL.SONG_FIELD_MAX) : "");
+    const then = c.then === "add" || c.then === "live" ? c.then : "none";
+    return { type, title, author: field(c.author), key: field(c.key), lyrics, then };
   }
   return { type } as RemoteCmd;
 }

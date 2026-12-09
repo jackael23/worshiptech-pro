@@ -3,6 +3,7 @@ import React, { useEffect, useState } from "react";
 import { Play, Music2, Plus, Search, BookOpen } from "lucide-react";
 import type { RemoteCmd, RemoteLibrary, BibleLookupResult } from "../../lib/remoteLink";
 import { BIBLE_BOOKS } from "../../lib/bibleBooks";
+import { NewSongSheet } from "./NewSongSheet";
 
 // 2026-11-08 (Mira): Library tab — add songs / Bible verses to the schedule (or LIVE) from the phone.
 export const LibraryTab: React.FC<{
@@ -39,6 +40,7 @@ const MAX_SONG_ROWS = 150;
 const SongsPart: React.FC<{ library: RemoteLibrary; cmd: (c: RemoteCmd) => void; disabled: boolean; toast: (t: string) => void }> = ({ library, cmd, disabled, toast }) => {
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState<"all" | "mine" | "hymns" | "chords">("all");
+  const [adding, setAdding] = useState(false); // 2026-12-09 (Mira): "+ Bago" → NewSongSheet
   const ql = q.trim().toLowerCase();
   const list = library.songs.filter(
     (s) =>
@@ -52,10 +54,33 @@ const SongsPart: React.FC<{ library: RemoteLibrary; cmd: (c: RemoteCmd) => void;
   );
   return (
     <div className="space-y-2">
-      <label className="relative block">
-        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-fg-subtle" />
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Hanapin ang kanta…" className="input h-11 w-full pl-9 text-base" aria-label="Hanapin ang kanta" data-testid="remote-song-search" />
-      </label>
+      <div className="flex gap-2">
+        <label className="relative block min-w-0 flex-1">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-fg-subtle" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Hanapin ang kanta…" className="input h-11 w-full pl-9 text-base" aria-label="Hanapin ang kanta" data-testid="remote-song-search" />
+        </label>
+        {/* 2026-12-09 (Mira): new song from the phone — the search text becomes its title */}
+        <button disabled={disabled} onClick={() => setAdding(true)} className="btn btn-primary h-11 shrink-0 px-3" aria-label="Bagong kanta" data-testid="remote-newsong-open">
+          <Plus className="h-4 w-4" /> Bago
+        </button>
+      </div>
+      {adding && (
+        <NewSongSheet
+          library={library}
+          initialTitle={q.trim()}
+          cmd={cmd}
+          disabled={disabled}
+          toast={toast}
+          onClose={(saved) => {
+            setAdding(false);
+            // show the new song in the list (it appears once the laptop has saved it)
+            if (saved) {
+              setQ(saved);
+              setFilter("all");
+            }
+          }}
+        />
+      )}
       <div className="flex flex-wrap gap-1.5">
         {chip("all", "Lahat")}
         {chip("mine", "My Songs")}
