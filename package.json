@@ -27,6 +27,7 @@
     "lucide-react": "^0.546.0",
     "motion": "^12.23.24",
     "pouchdb-browser": "^9.0.0",
+    "qrcode-generator": "^2.0.4",
     "react": "^19.0.1",
     "react-dom": "^19.0.1",
     "react-markdown": "^10.1.0",

@@ -76,7 +76,7 @@
               ".validate": "newData.isString()"
             },
             "cmd": {
-              ".validate": "newData.isString() && newData.val().length <= 4096"
+              ".validate": "newData.isString() && newData.val().length <= 24000"
             },
             "at": {
               ".validate": "newData.val() === now"

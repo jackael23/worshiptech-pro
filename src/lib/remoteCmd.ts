@@ -3,9 +3,10 @@
  * the local server (remoteServer.ts, same WiFi) and the online remote (lib/remoteCloud.ts, live
  * site). Moved here from remoteServer.ts without changing what is allowed, so both ways accept
  * exactly the same commands. Pure (no DOM / network), so the Node server can import it too.
+ * 2026-12-10 (Jarvis): merge — + "edit-slide", "slide-size", "new-song" (Mira, 12-08/09; were in remoteServer.ts).
  */
 
-export const ALLOWED_CMDS = ["next", "prev", "golive", "black", "clear", "logo", "live", "select", "alert", "stage-msg", "add-song", "remove", "move", "bible-lookup", "add-verses", "set-bg", "open-output"] as const;
+export const ALLOWED_CMDS = ["next", "prev", "golive", "black", "clear", "logo", "live", "select", "alert", "stage-msg", "add-song", "remove", "move", "bible-lookup", "add-verses", "set-bg", "open-output", "edit-slide", "slide-size", "new-song"] as const;
 
 export type RemoteCmd =
   | { type: "next" | "prev" | "golive" | "black" | "clear" | "logo" }
@@ -22,15 +23,33 @@ export type RemoteCmd =
   // 2026-11-17 (Jarvis): lyrics background of one schedule item or of the whole schedule (bgId null = remove)
   | { type: "set-bg"; scope: "item" | "all"; itemId?: string; bgId: string | null }
   // 2026-11-22 (Mira): open the projector / Stage window on the laptop (not on the phone)
-  | { type: "open-output"; kind: "main" | "stage" };
+  | { type: "open-output"; kind: "main" | "stage" }
+  // 2026-12-08 (Mira): edit / split ONE slide from the phone (same as ✏️ / F2 on the laptop; the laptop saves).
+  // `expect` = the slide text the phone saw, so a schedule that changed meanwhile is never edited by mistake.
+  | { type: "edit-slide"; itemId: string; slide: number; block: string; expect: string }
+  // 2026-12-08 (Mira): text size of ONE slide from the phone's Live tab (same as the laptop's − / + per slide; 1 = 100%)
+  | { type: "slide-size"; itemId: string; slide: number; scale: number }
+  // 2026-12-09 (Mira): new My Song typed on the phone; the laptop saves it, then adds it to the schedule / LIVE if asked
+  | { type: "new-song"; title: string; author: string; key: string; lyrics: string; then: "none" | "add" | "live" };
 
 /** Longest alert / stage message a phone may send. */
 export const ALERT_MAX = 200;
-/** Biggest command (JSON) a phone may send — same as the local server's body limit. */
-export const CMD_MAX_BYTES = 4096;
+/** 2026-12-08: one slide's text from the phone (REMOTE_EDIT_MAX in src/lib/remoteLink.ts). */
+export const EDIT_MAX = 3000;
+/** 2026-12-09 (Mira): a new song typed on the phone — same limits as MY_SONGS_LIMITS in src/lib/mySongsStore.ts */
+export const SONG_TITLE_MAX = 120;
+export const SONG_FIELD_MAX = 80;
+export const SONG_LYRICS_MAX = 10000;
+/**
+ * Biggest command (JSON text, characters) a phone may send on the ONLINE remote.
+ * 2026-12-10 (Jarvis): was 4096; "new-song" carries a whole song (10,000 characters;
+ * break becomes "\\n" in JSON). Same number in database.rules.json (cmds/$id/cmd). The local server's
+ * own body limit is CMD_BODY in remoteServer.ts.
+ */
+export const CMD_MAX_BYTES = 24000;
 
 /** 2026-11-17: background ids — built-in "bg-…" or a Media upload "img-…" / "vid-…" (same rule as SONG_BG_ID_RE in the app). */
-const BG_ID_RE = /^(bg|img|vid)-[\w-]{1,70}$/;
+export const BG_ID_RE = /^(bg|img|vid)-[\w-]{1,70}$/;
 /** 2026-11-08: ids from the app (songs "song-1" / "user-…", schedule "sched-…", Bibles "KJV"). */
 const ID_RE = /^[\w.:-]{1,100}$/;
 const intIn = (v: unknown, min: number, max: number) => (Number.isInteger(v) && (v as number) >= min && (v as number) <= max ? (v as number) : null);
@@ -99,6 +118,32 @@ export function cleanCmd(raw: unknown): RemoteCmd | null {
   if (type === "open-output") {
     if (c.kind !== "main" && c.kind !== "stage") return null;
     return { type, kind: c.kind };
+  }
+  // 2026-12-08 (Mira): edit / split one slide from the phone — the laptop checks `expect` and saves
+  if (type === "edit-slide") {
+    if (typeof c.itemId !== "string" || !ID_RE.test(c.itemId)) return null;
+    const slide = intIn(c.slide, 0, 10000);
+    if (slide === null || typeof c.block !== "string" || typeof c.expect !== "string") return null;
+    if (!c.block.trim() || c.block.length > EDIT_MAX || c.expect.length > 200) return null;
+    return { type, itemId: c.itemId, slide, block: c.block, expect: c.expect };
+  }
+  // 2026-12-08 (Mira): text size of one slide (0.5–2 = SCALE_MIN / SCALE_MAX in src/lib/textStyle.ts; the laptop rounds it)
+  if (type === "slide-size") {
+    if (typeof c.itemId !== "string" || !ID_RE.test(c.itemId)) return null;
+    const slide = intIn(c.slide, 0, 10000);
+    const scale = Number(c.scale);
+    if (slide === null || !Number.isFinite(scale) || scale < 0.5 || scale > 2) return null;
+    return { type, itemId: c.itemId, slide, scale };
+  }
+  // 2026-12-09 (Mira): new My Song typed on the phone (the laptop saves it; "add" / "live" = also put it in the schedule)
+  if (type === "new-song") {
+    if (typeof c.title !== "string" || typeof c.lyrics !== "string") return null;
+    const title = c.title.trim();
+    const lyrics = c.lyrics.replace(/\r\n?/g, "\n");
+    if (!title || title.length > SONG_TITLE_MAX || !lyrics.trim() || lyrics.length > SONG_LYRICS_MAX) return null;
+    const field = (v: unknown) => (typeof v === "string" ? v.trim().slice(0, SONG_FIELD_MAX) : "");
+    const then = c.then === "add" || c.then === "live" ? c.then : "none";
+    return { type, title, author: field(c.author), key: field(c.key), lyrics, then };
   }
   return { type } as RemoteCmd;
 }

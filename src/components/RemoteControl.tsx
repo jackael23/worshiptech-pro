@@ -24,7 +24,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { MoreVertical } from "lucide-react";
 import type { RemoteCmd, RemoteSnapshot, RemoteLibrary, BibleLookupResult } from "../lib/remoteLink";
 import { AlertTab } from "./remote/AlertTab";
-import { BackgroundSheet } from "./remote/BackgroundSheet";
+import { BackgroundSheet, type UploadDone } from "./remote/BackgroundSheet";
 import { ChordsTab } from "./remote/ChordsTab";
 import { LibraryTab } from "./remote/LibraryTab";
 import { LiveTab } from "./remote/LiveTab";
@@ -40,17 +40,21 @@ import type { CloudPhone } from "../lib/remoteCloud";
 import { isValidCode, normCode } from "../lib/remoteCloudCore";
 
 const TOKEN_KEY = "wtp-remote-token";
+// 2026-12-08 (Mira): the login is remembered on this phone (localStorage), so closing the tab or the browser
+// does not ask for the PIN again (Jack). The server still ends it: 24 h after login, 12 h unused, "Bagong PIN",
+// or a server restart. Was sessionStorage (gone with the tab) — an old copy there is still read once.
 const readToken = () => {
   try {
-    return sessionStorage.getItem(TOKEN_KEY) || "";
+    return localStorage.getItem(TOKEN_KEY) || sessionStorage.getItem(TOKEN_KEY) || "";
   } catch {
     return "";
   }
 };
 const writeToken = (t: string) => {
   try {
-    if (t) sessionStorage.setItem(TOKEN_KEY, t);
-    else sessionStorage.removeItem(TOKEN_KEY);
+    sessionStorage.removeItem(TOKEN_KEY);
+    if (t) localStorage.setItem(TOKEN_KEY, t);
+    else localStorage.removeItem(TOKEN_KEY);
   } catch {
     /* storage blocked — works until reload */
   }
@@ -82,6 +86,18 @@ const linkCode = () => {
 type Mode = "detect" | "lan" | "cloud";
 const MSG_CLOUD_ENDED = "Pinalitan ang code sa laptop, o tapos na ang session. Ilagay ang bagong code.";
 
+// 2026-12-09 (Mira): QR code on the laptop = `/?remote#pin=123456`. Read the PIN once, then take it out of the
+// address bar (and this history entry) at once, so it is not left on screen, in a bookmark or in a shared link.
+const takePinFromLink = (): string => {
+  try {
+    const m = /(?:^#|&)pin=(\d{6})(?:&|$)/.exec(window.location.hash);
+    if (window.location.hash) history.replaceState(null, "", window.location.pathname + window.location.search);
+    return m ? m[1] : "";
+  } catch {
+    return "";
+  }
+};
+
 // ---------------------------------------------------------------- main
 export const RemoteControl: React.FC = () => {
   const [token, setToken] = useState(readToken);
@@ -89,6 +105,21 @@ export const RemoteControl: React.FC = () => {
   const [mode, setMode] = useState<Mode>(() => (linkCode() || readCloudCode() ? "cloud" : readToken() ? "lan" : "detect"));
   const [cloudCode, setCloudCode] = useState(() => (linkCode() && linkCode() !== readCloudCode() ? "" : readCloudCode()));
   const [phone, setPhone] = useState<CloudPhone | null>(null);
+  // 2026-12-09: PIN from the QR link. Used only when this phone has no (valid) login; an old login that turns
+  // out to be expired falls back to the PIN screen, which then uses it.
+  const [linkPin, setLinkPin] = useState(takePinFromLink);
+  const [linkScan, setLinkScan] = useState(0); // new key for the PIN screen = it tries the new PIN
+  useEffect(() => {
+    // QR scanned while this page is already open at the same address: only the #hash changes (no reload)
+    const onHash = () => {
+      const p = takePinFromLink();
+      if (!p) return;
+      setLinkPin(p);
+      setLinkScan((n) => n + 1);
+    };
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, []);
   const [loginMsg, setLoginMsg] = useState("");
   const [snap, setSnap] = useState<RemoteSnapshot | null>(null);
   // 2026-11-08: song titles + Bibles from the laptop, and the latest Bible lookup answer
@@ -102,6 +133,7 @@ export const RemoteControl: React.FC = () => {
   const [retry, setRetry] = useState(0);
   // 2026-11-17: top-right menu, Background picker, and "Gawing screen" (remembered for this tab, so a TV that reloads stays a screen)
   const [sheet, setSheet] = useState<null | "menu" | "bg">(null);
+  const [uploadDone, setUploadDone] = useState<UploadDone | null>(null); // 2026-12-08: background upload from this phone
   const [screen, setScreenState] = useState<ScreenKind | null>(readScreen);
   const setScreen = (k: ScreenKind | null) => {
     writeScreen(k);
@@ -238,6 +270,8 @@ export const RemoteControl: React.FC = () => {
         else if (m.type === "library") setLibrary(m.library as RemoteLibrary);
         else if (m.type === "lookup") setLookup(m.result as BibleLookupResult);
         else if (m.type === "host") setHostOn(!!m.connected);
+        else if (m.type === "upload-done" && typeof m.id === "string")
+          setUploadDone({ id: m.id, mediaId: typeof m.mediaId === "string" ? m.mediaId : undefined, error: typeof m.error === "string" ? m.error : undefined });
         // 2026-12-02 (Jarvis): reason "expired" = the login is over 24 h old (or the oldest of 50)
         else if (m.type === "logout")
           logout(m.reason === "expired" ? "Nag-expire ang login. Ilagay ulit ang PIN." : "Pinalitan ang PIN sa laptop. Ilagay ang bagong PIN.");
@@ -300,9 +334,11 @@ export const RemoteControl: React.FC = () => {
   if (mode === "cloud" ? !cloudCode : !token)
     return (
       <PinScreen
-        key={mode + loginMsg}
+        key={`${mode}|${loginMsg}|${linkScan}`}
         message={loginMsg}
         onCode={mode === "cloud" ? tryCode : undefined}
+        autoPin={linkPin}
+        onAutoPinUsed={() => setLinkPin("")}
         onToken={(t) => {
           writeToken(t);
           setToken(t);
@@ -395,7 +431,7 @@ export const RemoteControl: React.FC = () => {
           }}
         />
       )}
-      {sheet === "bg" && <BackgroundSheet snap={snap} library={library} cmd={cmd} disabled={disabled} onClose={() => setSheet(null)} />}
+      {sheet === "bg" && <BackgroundSheet snap={snap} library={library} cmd={cmd} disabled={disabled} onClose={() => setSheet(null)} token={token} uploadDone={uploadDone} />}
       {screen && <RemoteScreen kind={screen} live={live} waiting={status.text} connected={!disabled} onExit={() => setScreen(null)} />}
 
       {/* bottom tabs — 2026-11-16 (Sanctuary): a floating pill with text tabs (mockup); all 6 tabs stay */}

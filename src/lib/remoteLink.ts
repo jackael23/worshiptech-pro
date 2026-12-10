@@ -41,6 +41,13 @@ export interface RemoteSlide {
   label: string;
   text: string;
   hasImage?: boolean;
+  /**
+   * 2026-12-08 (Mira): what the phone's edit box starts with (the song's own lines, with [chords]).
+   * Missing = this slide can't be edited (picture slide, empty slide, or an older laptop page).
+   */
+  edit?: { initial: string; savesTo: "song" | "item"; hasChords: boolean };
+  /** 2026-12-08 (Mira): the slide's own text size (missing = 100%) — for the phone's − / + in the Live tab. */
+  size?: number;
 }
 
 export interface RemoteSnapshot {
@@ -99,13 +106,32 @@ export async function shrinkPictures(s: string | undefined): Promise<string | un
   return out;
 }
 
-/** Text for the phone's schedule list: no pictures, short text. */
-export function scheduleForRemote(items: ScheduleItem[]): RemoteSnapshot["schedule"] {
+/** The text the phone shows for a slide (also the `expect` of "edit-slide"). */
+export const remoteSlideText = (text: string | undefined) => (text || "").slice(0, 160);
+/** 2026-12-08: longest slide text the phone may send back (the command body is max 4kb). */
+export const REMOTE_EDIT_MAX = 3000;
+/** 2026-12-09 (Mira): new song from the phone — same as MY_SONGS_LIMITS (the server checks these too). */
+export const REMOTE_SONG_LIMITS = { TITLE: 120, FIELD: 80, LYRICS: 10000 };
+
+/** Text for the phone's schedule list: no pictures, short text. `editSource` (2026-12-08) = the laptop's ✏️ source. */
+export function scheduleForRemote(
+  items: ScheduleItem[],
+  editSource?: (item: ScheduleItem, idx: number) => RemoteSlide["edit"] | null,
+): RemoteSnapshot["schedule"] {
   return items.map((it) => ({
     id: it.id,
     title: it.title.replace(/^\d+\.\s*/, ""),
     type: it.type,
-    slides: it.slides.map((s) => ({ label: s.label, text: (s.text || "").slice(0, 160), hasImage: !!s.image || undefined })),
+    slides: it.slides.map((s, i) => {
+      const edit = editSource?.(it, i);
+      return {
+        label: s.label,
+        text: remoteSlideText(s.text),
+        hasImage: !!s.image || undefined,
+        size: s.sizeScale,
+        edit: edit && edit.initial.length <= REMOTE_EDIT_MAX ? edit : undefined,
+      };
+    }),
     bg: backgroundIdOf(it),
   }));
 }
@@ -152,6 +178,27 @@ export function tinyPicture(src: string, w = 192, h = 108): Promise<string> {
 }
 
 // ---------- laptop side ----------
+
+/**
+ * 2026-12-08 (Mira): a phone uploaded a background — fetch it from the local server, save it in Media
+ * (onUpload), then tell the server so the temp file goes and the phone hears how it ended.
+ */
+async function saveUpload(u: { id: string; name?: unknown; mime?: unknown }, onUpload?: (file: File) => Promise<string>) {
+  const id = encodeURIComponent(u.id);
+  let result: { mediaId?: string; error?: string };
+  try {
+    if (!onUpload) throw new Error("Hindi pa handa ang laptop. Subukan ulit.");
+    const r = await fetch(`/api/remote/upload/${id}`, { cache: "no-store" });
+    if (!r.ok) throw new Error("Hindi makuha ng laptop ang file. Subukan ulit.");
+    const blob = await r.blob();
+    const name = typeof u.name === "string" && u.name ? u.name : "Upload";
+    const file = new File([blob], name, { type: typeof u.mime === "string" ? u.mime : blob.type });
+    result = { mediaId: await onUpload(file) };
+  } catch (e) {
+    result = { error: e instanceof Error && e.message ? e.message : "Hindi na-save sa laptop." };
+  }
+  await fetch(`/api/remote/upload/${id}/done`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(result) }).catch(() => {});
+}
 
 /**
  * 2026-11-16: "locked" = the account's plan has no phone remote (paid feature).
@@ -223,7 +270,12 @@ interface Sender {
  * remote (lib/remoteCloud.ts) instead, after "I-on". Everything that publishes stays the same:
  * only where the messages go changes (Sender).
  */
-export function useRemoteHost(onCmd: (cmd: RemoteCmd) => void, allowed: boolean | null): RemoteHost {
+export function useRemoteHost(
+  onCmd: (cmd: RemoteCmd) => void,
+  allowed: boolean | null,
+  /** 2026-12-08 (Mira): saves a file a phone uploaded (Media) → its media id; throws a Tagalog message. */
+  onUpload?: (file: File) => Promise<string>,
+): RemoteHost {
   const [availability, setAvailability] = useState<RemoteAvailability>("checking");
   const [mode, setMode] = useState<RemoteMode>("lan");
   const [pin, setPin] = useState("");
@@ -234,6 +286,8 @@ export function useRemoteHost(onCmd: (cmd: RemoteCmd) => void, allowed: boolean 
   const hostIdRef = useRef("");
   const onCmdRef = useRef(onCmd);
   onCmdRef.current = onCmd;
+  const onUploadRef = useRef(onUpload);
+  onUploadRef.current = onUpload;
   const resendRef = useRef<() => void>(() => {});
   const lanPost = (path: string) => (body: string) => {
     fetch(path, {
@@ -304,6 +358,7 @@ export function useRemoteHost(onCmd: (cmd: RemoteCmd) => void, allowed: boolean 
           try {
             const m = JSON.parse(e.data);
             if (m?.type === "cmd" && m.cmd) onCmdRef.current(m.cmd as RemoteCmd);
+            else if (m?.type === "upload" && m.upload && typeof m.upload.id === "string") void saveUpload(m.upload, onUploadRef.current);
             else if (m?.type === "remotes") setPhones(Number(m.count) || 0);
             else if (m?.type === "role") {
               hostIdRef.current = String(m.hostId || "");

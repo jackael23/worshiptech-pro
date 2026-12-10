@@ -35,7 +35,7 @@ import { LiveMainScreen } from "./LiveScreen";
 import { StageView, loadStagePrefs, STAGE_PREFS_KEY, StagePrefs } from "./StageScreen";
 import { openOutputWindow, listScreens, ScreenChoice, OutputKind } from "../lib/liveChannel";
 import type { StoredPresentation } from "../lib/presentationStore";
-import { useRemoteHost, scheduleForRemote, tinyPicture, RemoteCmd, RemoteBackground } from "../lib/remoteLink";
+import { useRemoteHost, scheduleForRemote, remoteSlideText, tinyPicture, RemoteCmd, RemoteBackground } from "../lib/remoteLink";
 import { useAuth } from "../lib/auth";
 import { hasFeature, planFromRoles } from "../lib/entitlements";
 import { loadTextStyle, saveTextStyle, resolveTextStyle, sameStyle, keepSlideSizes } from "../lib/textStyle";
@@ -44,14 +44,14 @@ import { canSplit, countPieces, editedSlides, replaceSlideInLyrics, slideRawText
 import { DEFAULT_BG_SETTINGS } from "./MediaLibrary";
 import { ThemeScope } from "./ThemePicker";
 import { ItemBg, PresentationTheme, ThemeStore, findTheme, loadThemeStore, resolveThemeBg, saveThemeStore, themeFromItem } from "../lib/presentationThemes";
-import { isVideoId, listMedia, watchMedia } from "../lib/mediaStore";
+import { isVideoId, listMedia, watchMedia, addImageFile, addVideoFile, MEDIA_LIMITS } from "../lib/mediaStore";
 import { useLogoFrame, withLogo } from "../lib/logoStore";
 import { LogoSettingsModal } from "./LogoSettingsModal";
 import { usePanelLayout, dragColumns, toShares, gridColumns, dragSchedList } from "../lib/panelLayout";
 import { ResizeHandle } from "./ResizeHandle";
 import { loadSongsFromDb, reloadSongs, saveSongsDiff, watchSongs } from "../lib/songsDb";
 import type { StoredSong, SongDraft } from "../lib/mySongsStore";
-import { toSongItem, USER_SONG_BACKGROUND, slideSizeKey } from "../lib/mySongsStore";
+import { toSongItem, USER_SONG_BACKGROUND, slideSizeKey, sanitizeSong, MY_SONGS_LIMITS } from "../lib/mySongsStore";
 import { resolveSongBackground } from "../lib/songBackground";
 import { listBibles, getBible, watchBibles, type WtpBible, type BibleMeta } from "../lib/bibleStore";
 import { lookupVerses, passageFor } from "../lib/bibleLookup";
@@ -1018,16 +1018,75 @@ export const WorkflowCanvasSimulator: React.FC<WorkflowCanvasSimulatorProps> = (
       case "open-output":
         void handleOpenOutput(true, cmd.kind);
         return true;
+      // 2026-12-08 (Mira): edit / split one slide from the phone — same save as the laptop's ✏️ / F2.
+      // Only when the slide still shows the text the phone saw (the schedule may have changed meanwhile).
+      case "edit-slide": {
+        const item = scheduleRef.current.find((i) => i.id === cmd.itemId);
+        const slide = item?.slides[cmd.slide];
+        if (!item || !slide || remoteSlideText(slide.text) !== cmd.expect) {
+          setSongEditNotice("Hindi na-save ang edit galing sa phone — nagbago na ang slide. Subukan ulit.");
+          return true;
+        }
+        saveSlideEdit(item.id, cmd.slide, cmd.block);
+        return true;
+      }
+      // 2026-12-08 (Mira): − / + text size from the phone's Live tab — same as the laptop's per-slide size
+      case "slide-size": {
+        const item = scheduleRef.current.find((i) => i.id === cmd.itemId);
+        if (item?.slides[cmd.slide]) handleSlideScale(item.id, cmd.slide, cmd.scale);
+        return true;
+      }
+      // 2026-12-09 (Mira): new My Song typed on the phone — saved like "+ New song" here, then Add / LIVE if asked
+      case "new-song": {
+        const prevSongs = songsRef.current;
+        if (!prevSongs) {
+          setSongEditNotice("Hindi ma-save ang bagong kanta galing sa phone — hindi mabuksan ang My Songs sa browser na ito.");
+          return true;
+        }
+        if (prevSongs.length >= MY_SONGS_LIMITS.MAX_SONGS) {
+          setSongEditNotice(`Hindi na-save ang "${cmd.title}" galing sa phone — puno na ang My Songs (max ${MY_SONGS_LIMITS.MAX_SONGS}).`);
+          return true;
+        }
+        const song = sanitizeSong({ title: cmd.title, author: cmd.author, key: cmd.key, lyrics: cmd.lyrics });
+        if (!song) {
+          setSongEditNotice(`Hindi na-save ang "${cmd.title}" galing sa phone — walang lyrics na mapapakita.`);
+          return true;
+        }
+        const next = [...prevSongs, song];
+        applySongs(next); // the phone's Library list follows (songsTick)
+        saveSongsDiff(prevSongs, next)
+          .then((ok) => setSongEditNotice(ok ? `Bagong kanta galing sa phone: "${song.title}" (nasa My Songs na).` : `Hindi na-save sa My Songs ang "${song.title}" galing sa phone. Subukan ulit.`))
+          .catch(() => setSongEditNotice(`Hindi na-save sa My Songs ang "${song.title}" galing sa phone. Subukan ulit.`));
+        if (cmd.then !== "none") {
+          const item = handleAddSongToSchedule(toSongItem(song));
+          if (cmd.then === "live") goLiveAt(item, 0);
+        }
+        return true;
+      }
       default:
         return false;
     }
   };
+  /** 2026-12-08 (Mira): background picture / video uploaded from the phone → Media (same limits as the Media tab). */
+  const saveRemoteUpload = async (file: File): Promise<string> => {
+    const video = file.type.startsWith("video/");
+    const { items } = await listMedia();
+    const count = items.filter((m) => m.kind === (video ? "video" : "image")).length;
+    const max = video ? MEDIA_LIMITS.MAX_VIDEOS : MEDIA_LIMITS.MAX_IMAGES;
+    if (count >= max) throw new Error(`Puno na ang ${video ? "videos" : "larawan"} sa Media ng laptop (max ${max}). Mag-delete muna doon.`);
+    return video ? addVideoFile(file) : addImageFile(file);
+  };
   // 2026-11-16: phone remote is a paid feature (Basic / Pro) — lib/entitlements.ts
   const auth = useAuth();
   const remoteAllowed = auth.status === "loading" ? null : hasFeature(planFromRoles(auth.roles), "remote");
-  const remote = useRemoteHost((cmd) => {
-    if (!handleRemoteScheduleCmd(cmd)) handleRemoteCmd(cmd);
-  }, remoteAllowed);
+  const remote = useRemoteHost(
+    (cmd) => {
+      if (!handleRemoteScheduleCmd(cmd)) handleRemoteCmd(cmd);
+    },
+    remoteAllowed,
+    // 2026-12-08 (Mira): background picture / video uploaded from the phone → Media, same as the Media tab's upload
+    saveRemoteUpload,
+  );
   // 2026-11-17: Media uploads for the phone's Background picker — a tiny JPEG of each (the files stay here)
   const [remoteUploads, setRemoteUploads] = useState<RemoteBackground[]>([]);
   useEffect(() => {
@@ -1122,7 +1181,11 @@ export const WorkflowCanvasSimulator: React.FC<WorkflowCanvasSimulatorProps> = (
           }
         : null,
       selected: { itemId: currentScheduleItem?.id ?? null, slide: selectedSlideIndex },
-      schedule: scheduleForRemote(scheduleItems),
+      // 2026-12-08 (Mira): + what the phone's ✏️ edit box starts with (same source as the laptop's ✏️ / F2)
+      schedule: scheduleForRemote(scheduleItems, (item, idx) => {
+        const src = slideEditSource(item, idx);
+        return src && { initial: src.initial, savesTo: src.savesTo, hasChords: src.hasChords };
+      }),
       allBg: scheduleBg?.id ?? null,
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps

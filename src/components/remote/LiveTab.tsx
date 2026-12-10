@@ -1,9 +1,70 @@
 // 2026-12-02 (Jarvis): moved verbatim from RemoteControl.tsx (review #10: split the big file). No behavior change.
 import React from "react";
-import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Play } from "lucide-react";
+import { AlertTriangle, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Minus, Play, Plus } from "lucide-react";
 import { LiveMainScreen } from "../LiveScreen";
 import { SlideScreen } from "../SlideScreen";
+import { BASE_TEXT_SCALE, fitSlide } from "../../lib/textFit";
+import { SCALE_MAX, SCALE_MIN } from "../../lib/textStyle";
 import type { TabProps } from "./shared";
+
+/**
+ * 2026-12-08 (Mira): text size of ONE slide from the phone (Jack: "hindi ko ma-adjust yung text").
+ * Same as the laptop's − / % / + beside the Slides header: the slide on air, else the laptop's selected
+ * slide. A linked My Song keeps the size on the song (laptop's handleSlideScale), so it stays next time.
+ */
+const SlideSizeBar: React.FC<TabProps> = ({ snap, cmd, disabled }) => {
+  const { live } = snap;
+  const onAir = live.isLive && snap.schedule.some((i) => i.id === live.activeScheduleItemId);
+  const item = snap.schedule.find((i) => i.id === (onAir ? live.activeScheduleItemId : snap.selected.itemId));
+  const idx = onAir ? live.activeSlideIndex : snap.selected.slide;
+  const slide = item?.slides[idx];
+  if (!item || !slide || slide.hasImage || !slide.text.trim()) return null;
+  const size = slide.size ?? 1;
+  const set = (v: number) => cmd({ type: "slide-size", itemId: item.id, slide: idx, scale: Math.round(Math.min(SCALE_MAX, Math.max(SCALE_MIN, v)) * 100) / 100 });
+  // auto-fit of the slide on air (the full text + style travel in the live state); same rule as the laptop's badge
+  const st = onAir && live.textStyle && live.currentSlideText && !live.currentSlideImage ? live.textStyle : null;
+  const fit = st ? fitSlide(live.currentSlideText, BASE_TEXT_SCALE, st) : null;
+  const note = !fit
+    ? null
+    : fit.overflow
+      ? "Hindi kasya kahit pinakamaliit — hatiin ang slide (Schedule → ✏️)."
+      : fit.ratio < 0.98 && st!.scale * size > 1
+        ? `Pinaliit ng auto-fit sa ${Math.round(fit.ratio * 100)}% — hindi na lalaki kahit pindutin ang +.`
+        : null;
+  return (
+    <div className="rounded-lg border border-line bg-surface-2 p-2" data-testid="remote-size">
+      <div className="flex items-center gap-2">
+        <div className="min-w-0 flex-1 text-xs">
+          <div className="eyebrow">Laki ng text</div>
+          <div className="truncate text-fg-muted">
+            {onAir ? "LIVE" : "Preview"} · {slide.label || `Slide ${idx + 1}`}
+          </div>
+        </div>
+        <button disabled={disabled || size <= SCALE_MIN} onClick={() => set(size - 0.1)} className="btn btn-secondary btn-icon h-11 w-11 rounded-md" aria-label="Liitan ang text ng slide na ito" data-testid="remote-size-minus">
+          <Minus className="h-5 w-5" />
+        </button>
+        <button
+          disabled={disabled || size === 1}
+          onClick={() => set(1)}
+          className={`btn h-11 min-w-16 rounded-md px-2 font-mono text-sm tabular-nums ${size !== 1 ? "bg-accent-soft text-accent-text ring-1 ring-accent/60" : "btn-ghost text-fg-muted"}`}
+          aria-label={size !== 1 ? `Laki ${Math.round(size * 100)}% — pindutin para ibalik sa 100%` : "Laki 100%"}
+          data-testid="remote-size-value"
+        >
+          {Math.round(size * 100)}%
+        </button>
+        <button disabled={disabled || size >= SCALE_MAX} onClick={() => set(size + 0.1)} className="btn btn-secondary btn-icon h-11 w-11 rounded-md" aria-label="Lakihan ang text ng slide na ito" data-testid="remote-size-plus">
+          <Plus className="h-5 w-5" />
+        </button>
+      </div>
+      {note && (
+        <p className="mt-1.5 flex items-start gap-1.5 text-xs text-warn-text" data-testid="remote-size-note">
+          <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+          {note}
+        </p>
+      )}
+    </div>
+  );
+};
 
 export const LiveTab: React.FC<TabProps> = ({ snap, cmd, disabled }) => {
   const { live, next } = snap;
@@ -80,6 +141,9 @@ export const LiveTab: React.FC<TabProps> = ({ snap, cmd, disabled }) => {
           Logo
         </button>
       </div>
+
+      {/* 2026-12-08 (Mira): text size — under Black / Clear / Logo, so GO LIVE stays reachable without scrolling */}
+      <SlideSizeBar snap={snap} cmd={cmd} disabled={disabled} />
 
       {/* 2026-11-16: below the main controls now, so GO LIVE is reachable without scrolling */}
       {/* 2026-11-08 (Mira): all slides of the item on air (or the laptop's selected item) — one tap = LIVE,

@@ -10,6 +10,7 @@ import { formatCode } from "../../lib/remoteCloudCore";
 import { TextStyleEditor } from "../TextStyleEditor";
 import { ThemePicker, ThemeScope } from "../ThemePicker";
 import { PresentationTheme, ThemeStore } from "../../lib/presentationThemes";
+import { RemoteLinks } from "./RemoteQr";
 
 export interface OutputToolsProps {
   popoverRef: React.RefObject<HTMLDivElement>;
@@ -217,21 +218,8 @@ export const OutputTools: React.FC<OutputToolsProps> = ({
                 New PIN
               </button>
             </div>
-            <div>
-              <div className="mb-1">Buksan sa phone (dapat parehong WiFi ng laptop):</div>
-              {remote.urls.length ? (
-                <ul className="space-y-1">
-                  {remote.urls.map((u) => (
-                    <li key={u} className="select-all break-all rounded bg-surface px-2 py-1 font-mono text-sm text-fg">
-                      {u}
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="notice-warn">Walang nakitang network. Ikonekta ang laptop sa WiFi.</p>
-              )}
-              {remote.urls.length > 1 && <p className="mt-1">Kung marami: piliin ang address ng WiFi (madalas 192.168.x.x).</p>}
-            </div>
+            {/* 2026-12-09 (Mira): QR code (PIN included) + the address list — see RemoteQr.tsx */}
+            <RemoteLinks urls={remote.urls} pin={remote.pin} />
             <p>
               Hindi bumubukas sa phone? Sa Windows, payagan ang <span className="text-fg">Node.js</span> sa <span className="text-fg">Private network</span> (Windows
               Firewall), at dapat "Private" ang WiFi network ng laptop.
