@@ -61,6 +61,7 @@ import { LibraryPanel } from "./sim/LibraryPanel";
 import { SchedulePanel } from "./sim/SchedulePanel";
 import { OutputTools } from "./sim/OutputTools";
 import { StageBar } from "./sim/StageBar";
+import { moveItem } from "../lib/dragReorder";
 import { syncScheduleWithSongs, songSlides, retitle, slidesToLyrics, SONG_ID_RE, songBgSig } from "../lib/scheduleSync";
 
 /** 2026-11-05: video background of an item ("vid-…"), unless the slide has its own (PowerPoint) background. */
@@ -882,6 +883,17 @@ export const WorkflowCanvasSimulator: React.FC<WorkflowCanvasSimulatorProps> = (
     setSelectedScheduleIndex(targetIndex);
   };
 
+  // 2026-12-11 (Jarvis): drag-to-reorder (laptop Schedule + phone remote "reorder"). The selected item
+  // stays selected (followed by id); LIVE is tracked by id, so it is not affected.
+  const handleReorderScheduleItem = (from: number, to: number) => {
+    if (from === to || from < 0 || from >= scheduleItems.length) return;
+    const selId = scheduleItems[selectedScheduleIndex]?.id;
+    const newItems = moveItem(scheduleItems, from, to);
+    setScheduleItems(newItems);
+    const sel = newItems.findIndex((i) => i.id === selId);
+    if (sel >= 0) setSelectedScheduleIndex(sel);
+  };
+
   const handleDeleteScheduleItem = (index: number) => {
     if (scheduleItems.length <= 1) return;
     const newItems = scheduleItems.filter((_, i) => i !== index);
@@ -985,6 +997,12 @@ export const WorkflowCanvasSimulator: React.FC<WorkflowCanvasSimulatorProps> = (
       case "move": {
         const idx = scheduleItems.findIndex((i) => i.id === cmd.itemId);
         if (idx >= 0) handleMoveScheduleItem(idx, cmd.dir);
+        return true;
+      }
+      // 2026-12-11 (Jarvis): drag-to-reorder from the phone
+      case "reorder": {
+        const idx = scheduleItems.findIndex((i) => i.id === cmd.itemId);
+        if (idx >= 0) handleReorderScheduleItem(idx, cmd.to);
         return true;
       }
       case "bible-lookup":
@@ -1423,6 +1441,7 @@ export const WorkflowCanvasSimulator: React.FC<WorkflowCanvasSimulatorProps> = (
           cleanTitle={cleanTitle}
           openSongEdit={openSongEdit}
           handleMoveScheduleItem={handleMoveScheduleItem}
+          handleReorderScheduleItem={handleReorderScheduleItem}
           handleDeleteScheduleItem={handleDeleteScheduleItem}
           startSchedList={startSchedList}
           moveSchedList={moveSchedList}

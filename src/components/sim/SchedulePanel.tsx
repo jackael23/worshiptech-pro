@@ -1,7 +1,7 @@
 // 2026-12-02 (Jarvis): moved verbatim from WorkflowCanvasSimulator.tsx (review #10, Phase 1: JSX only).
 // No behavior change: state and handlers stay in the Simulator and come in as props.
 import React from "react";
-import { Plus, Trash2, MoveUp, MoveDown, AlertTriangle, CalendarDays, Pencil, Minus, Scissors } from "lucide-react";
+import { Plus, Trash2, MoveUp, MoveDown, GripVertical, AlertTriangle, CalendarDays, Pencil, Minus, Scissors } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { ScheduleItem, LiveState, SlideContent } from "../../types";
 import { SlideScreen } from "../SlideScreen";
@@ -12,6 +12,7 @@ import { SlideEditDialog } from "../SlideEditDialog";
 import { canSplit } from "../../lib/slideEdit";
 import { LineupsModal } from "../LineupsModal";
 import { ResizeHandle } from "../ResizeHandle";
+import { useDragReorder } from "../../lib/dragReorder";
 import { SongEditorModal } from "../SongEditorModal";
 import type { SongDraft } from "../../lib/mySongsStore";
 
@@ -42,6 +43,8 @@ export interface SchedulePanelProps {
   cleanTitle: (t: string) => string;
   openSongEdit: (item: ScheduleItem) => void;
   handleMoveScheduleItem: (index: number, direction: "up" | "down") => void;
+  /** 2026-12-11: drag-to-reorder (grip ⋮⋮ on each row) */
+  handleReorderScheduleItem: (from: number, to: number) => void;
   handleDeleteScheduleItem: (index: number) => void;
   startSchedList: () => void;
   moveSchedList: (dy: number) => void;
@@ -87,6 +90,7 @@ export const SchedulePanel: React.FC<SchedulePanelProps> = ({
   cleanTitle,
   openSongEdit,
   handleMoveScheduleItem,
+  handleReorderScheduleItem,
   handleDeleteScheduleItem,
   startSchedList,
   moveSchedList,
@@ -103,7 +107,10 @@ export const SchedulePanel: React.FC<SchedulePanelProps> = ({
   handleSlideScale,
   openSlideEdit,
   selectedSlideIndex,
-}) => (
+}) => {
+  // 2026-12-11 (Jarvis): drag the ⋮⋮ grip to reorder (mouse + touch); ↑/↓ buttons stay
+  const reorder = useDragReorder(scheduleItems.length, handleReorderScheduleItem);
+  return (
   <section ref={schedRef} className={`${panelVis("schedule")} sim-card min-h-0 flex-col overflow-hidden`} aria-label="Schedule">
     <div className="flex h-11 shrink-0 items-center gap-3 border-b border-line px-3 lg:h-16 lg:border-0 lg:px-5 lg:pt-1">
       <span className="section-title mr-auto">Schedule</span>
@@ -191,6 +198,7 @@ export const SchedulePanel: React.FC<SchedulePanelProps> = ({
         return (
           <div
             key={item.id}
+            {...reorder.rowProps(idx)}
             onClick={() => {
               setSelectedScheduleIndex(idx);
               setSelectedSlideIndex(0);
@@ -215,6 +223,17 @@ export const SchedulePanel: React.FC<SchedulePanelProps> = ({
               isSelected ? "bg-accent-soft text-fg ring-1 ring-inset ring-accent/40" : "text-fg hover:bg-surface-2"
             }`}
           >
+            {/* 2026-12-11: drag grip (also ↑/↓ when focused); the drag starts only here, so click / double-click stay */}
+            <button
+              type="button"
+              {...reorder.gripProps(idx)}
+              className="tap-target -ml-1 flex h-8 w-5 shrink-0 cursor-grab items-center justify-center rounded text-fg-subtle opacity-60 outline-none hover:opacity-100 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-accent active:cursor-grabbing"
+              title="I-drag para ilipat (o ↑/↓ kapag naka-focus)"
+              aria-label={`Ilipat: ${cleanTitle(item.title)} (i-drag, o ↑/↓)`}
+              data-testid="schedule-grip"
+            >
+              <GripVertical className="h-4 w-4" />
+            </button>
             <span className={`w-6 shrink-0 font-mono text-xs tabular-nums ${isSelected ? "text-accent-text" : "text-fg-subtle"}`}>{String(idx + 1).padStart(2, "0")}</span>
             <TypeIcon className={`h-4 w-4 shrink-0 lg:hidden ${isSelected ? "text-accent-text" : "text-fg-subtle"}`} />
             <span className={`min-w-0 flex-1 truncate ${isSelected ? "font-semibold" : ""}`}>{cleanTitle(item.title)}</span>
@@ -436,3 +455,4 @@ export const SchedulePanel: React.FC<SchedulePanelProps> = ({
     </div>
   </section>
 );
+};

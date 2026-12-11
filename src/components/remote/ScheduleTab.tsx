@@ -1,9 +1,10 @@
 // 2026-12-02 (Jarvis): moved verbatim from RemoteControl.tsx (review #10: split the big file). No behavior change.
 import React, { useEffect, useRef, useState } from "react";
-import { Play, Image as ImageIcon, Plus, ArrowUp, ArrowDown, Trash2, X, Pencil } from "lucide-react";
+import { Play, Image as ImageIcon, Plus, ArrowUp, ArrowDown, Trash2, X, Pencil, GripVertical } from "lucide-react";
 import type { TabProps } from "./shared";
 import { SlideEditDialog } from "../SlideEditDialog";
 import { REMOTE_EDIT_MAX } from "../../lib/remoteLink";
+import { moveItem, useDragReorder } from "../../lib/dragReorder";
 
 export const ScheduleTab: React.FC<TabProps & { onAdd: () => void }> = ({ snap, cmd, disabled, onAdd }) => {
   const { live, schedule, selected } = snap;
@@ -17,10 +18,26 @@ export const ScheduleTab: React.FC<TabProps & { onAdd: () => void }> = ({ snap, 
   useEffect(() => {
     liveRowRef.current?.scrollIntoView({ block: "center" });
   }, []);
+  // 2026-12-11 (Jarvis): drag ⋮⋮ to reorder (in "Ayusin"). The laptop does the move; until its next
+  // snapshot arrives, the phone shows the new order already (`pending`), so the row does not jump back.
+  const [pending, setPending] = useState<string[] | null>(null);
+  useEffect(() => setPending(null), [schedule]);
+  useEffect(() => {
+    if (!pending) return;
+    const t = setTimeout(() => setPending(null), 5000);
+    return () => clearTimeout(t);
+  }, [pending]);
+  const list = pending ? (pending.map((id) => schedule.find((i) => i.id === id)).filter(Boolean) as typeof schedule) : schedule;
+  const reorder = useDragReorder(list.length, (from, to) => {
+    const it = list[from];
+    if (!it) return;
+    cmd({ type: "reorder", itemId: it.id, to });
+    setPending(moveItem(list, from, to).map((i) => i.id));
+  }, disabled);
   return (
     <div className="mx-auto max-w-xl space-y-1.5 p-3">
       <div className="flex items-center gap-2 pb-1">
-        <p className="min-w-0 flex-1 px-1 text-xs text-fg-subtle">{editing ? "↑↓ = ilipat · 🗑 = tanggalin" : "Tap = piliin (preview sa laptop) · ▶ o double-tap = LIVE"}</p>
+        <p className="min-w-0 flex-1 px-1 text-xs text-fg-subtle">{editing ? "⋮⋮ i-drag o ↑↓ = ilipat · 🗑 = tanggalin" : "Tap = piliin (preview sa laptop) · ▶ o double-tap = LIVE"}</p>
         <button onClick={onAdd} className="btn btn-secondary h-10 shrink-0 px-3" data-testid="remote-add">
           <Plus className="h-4 w-4" /> Add
         </button>
@@ -36,12 +53,22 @@ export const ScheduleTab: React.FC<TabProps & { onAdd: () => void }> = ({ snap, 
           {editing ? "Tapos" : "Ayusin"}
         </button>
       </div>
-      {schedule.map((item, idx) => {
+      {list.map((item, idx) => {
         const isOpen = open === item.id && !editing;
         const itemLive = live.isLive && live.activeScheduleItemId === item.id;
         if (editing)
           return (
-            <div key={item.id} className={`flex min-h-[52px] items-center gap-1 rounded-lg border px-2 ${itemLive ? "border-live/60" : "border-line"} bg-surface`} data-testid={`remote-edit-row-${idx}`}>
+            <div key={item.id} {...reorder.rowProps(idx)} className={`flex min-h-[52px] items-center gap-1 rounded-lg border px-2 ${itemLive ? "border-live/60" : "border-line"} bg-surface`} data-testid={`remote-edit-row-${idx}`}>
+              <button
+                type="button"
+                {...reorder.gripProps(idx)}
+                disabled={disabled || schedule.length <= 1}
+                className="-ml-1 flex h-11 w-9 shrink-0 cursor-grab items-center justify-center rounded text-fg-subtle active:cursor-grabbing disabled:opacity-40"
+                aria-label={`I-drag para ilipat: ${item.title}`}
+                data-testid={`remote-grip-${idx}`}
+              >
+                <GripVertical className="h-5 w-5" />
+              </button>
               <span className="w-6 shrink-0 text-right font-mono text-sm text-fg-subtle">{String(idx + 1).padStart(2, "0")}</span>
               <span className="min-w-0 flex-1 truncate px-1 text-[15px] font-medium">{item.title}</span>
               {itemLive && <span className="badge badge-live px-1 py-0 leading-4">LIVE</span>}

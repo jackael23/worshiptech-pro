@@ -6,7 +6,7 @@
  * 2026-12-10 (Jarvis): merge — + "edit-slide", "slide-size", "new-song" (Mira, 12-08/09; were in remoteServer.ts).
  */
 
-export const ALLOWED_CMDS = ["next", "prev", "golive", "black", "clear", "logo", "live", "select", "alert", "stage-msg", "add-song", "remove", "move", "bible-lookup", "add-verses", "set-bg", "open-output", "edit-slide", "slide-size", "new-song"] as const;
+export const ALLOWED_CMDS = ["next", "prev", "golive", "black", "clear", "logo", "live", "select", "alert", "stage-msg", "add-song", "remove", "move", "reorder", "bible-lookup", "add-verses", "set-bg", "open-output", "edit-slide", "slide-size", "new-song"] as const;
 
 export type RemoteCmd =
   | { type: "next" | "prev" | "golive" | "black" | "clear" | "logo" }
@@ -18,6 +18,8 @@ export type RemoteCmd =
   | { type: "add-song"; songId: string; live: boolean }
   | { type: "remove"; itemId: string }
   | { type: "move"; itemId: string; dir: "up" | "down" }
+  // 2026-12-11 (Jarvis): drag-to-reorder — put the item at index `to` (the laptop clamps it)
+  | { type: "reorder"; itemId: string; to: number }
   | { type: "bible-lookup"; reqId: string; bibleId: string; ref?: string; book?: number; chapter?: number }
   | { type: "add-verses"; bibleId: string; book: number; chapter: number; verses: number[]; live: boolean }
   // 2026-11-17 (Jarvis): lyrics background of one schedule item or of the whole schedule (bgId null = remove)
@@ -87,6 +89,11 @@ export function cleanCmd(raw: unknown): RemoteCmd | null {
   if (type === "move") {
     if (typeof c.itemId !== "string" || !ID_RE.test(c.itemId) || (c.dir !== "up" && c.dir !== "down")) return null;
     return { type, itemId: c.itemId, dir: c.dir };
+  }
+  if (type === "reorder") {
+    const to = intIn(c.to, 0, 10000);
+    if (typeof c.itemId !== "string" || !ID_RE.test(c.itemId) || to === null) return null;
+    return { type, itemId: c.itemId, to };
   }
   if (type === "bible-lookup") {
     if (typeof c.reqId !== "string" || !/^[\w-]{1,40}$/.test(c.reqId)) return null;
