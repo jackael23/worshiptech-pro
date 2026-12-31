@@ -373,6 +373,7 @@ Done (2026-11-17), code only: NOT yet run against a real Firebase project (Jack 
   (`LiveScreen.tsx`: style left out of `contentKey`; `useCrossfade` shows the current frame on the newest layer). Reason: when the
   browser held back the fade, the old color stayed over a video background. Tested with the animation held on purpose; NOT
   confirmed on the real projector.
+- 2026-12-31 (Mira): Page title, og:title and shortcut name = "WorshipTech-Pro" only (index.html, welcome.html, manifest).
 - 2026-12-31 (Mira): **Whole UI in English** (Simulator, phone remote, projector / Stage, Account, sync, server messages,
   `welcome.html`); Help language default = English. Text only, no logic changes (strings replaced through the TypeScript AST).
   Tested: tsc + build + Playwright scan of the main screens (1440 px + phone sizes; remote unlocked by patching hasFeature in the

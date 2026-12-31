@@ -1,7 +1,7 @@
 {
   "name": "WorshipTech-Pro",
-  "short_name": "WorshipTech",
-  "description": "Church presentation companion: AI assistant at practice simulator para sa church media volunteers.",
+  "short_name": "WorshipTech-Pro",
+  "description": "Lyrics, Bible, and slides on the projector for churches.",
   "display": "standalone",
   "background_color": "#111113",
   "theme_color": "#111113",
