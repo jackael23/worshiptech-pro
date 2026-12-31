@@ -32,14 +32,14 @@ export const ShortcutsPanel: React.FC<ShortcutsPanelProps> = ({ version, onAskAI
           </p>
           {!isVerifiedVersion && (
             <p className="text-xs text-warn-text bg-warn-soft border border-warn/40 rounded-md px-2 py-1 mt-2">
-              {versionLabel(version)}: hindi pa na-verify ang listahang ito. I-check sa Help menu ng software bago gamitin sa live service.
+              {versionLabel(version)}: this list is not verified yet. Check your software's Help menu before using it in a live service.
             </p>
           )}
         </div>
 
         {/* 2026-11-17 (Jarvis): no "Ask AI" on tablets / phones (Jack) — shown only on a wide screen with a mouse */}
         <button
-          onClick={() => onAskAI("Ano ang pinakamahalagang shortcuts na dapat kabisaduhin ng media team?")}
+          onClick={() => onAskAI("What are the most important shortcuts the media team should memorize?")}
           className="bg-surface hover:bg-surface-2 text-fg border border-line text-xs font-semibold px-3.5 py-2 min-h-[44px] lg:min-h-0 rounded-lg hidden lg:pointer-fine:flex items-center gap-1.5 transition-all shadow-xs"
           data-testid="ask-ai-shortcuts"
         >

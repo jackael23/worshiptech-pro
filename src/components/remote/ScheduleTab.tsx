@@ -39,7 +39,7 @@ export const ScheduleTab: React.FC<TabProps & { onAdd: () => void; library?: Rem
   return (
     <div className="mx-auto max-w-xl space-y-1.5 p-3">
       <div className="flex items-center gap-2 pb-1">
-        <p className="min-w-0 flex-1 px-1 text-xs text-fg-subtle">{editing ? "⋮⋮ i-drag o ↑↓ = ilipat · 🗑 = tanggalin" : "Tap = piliin (preview sa laptop) · ▶ o double-tap = LIVE"}</p>
+        <p className="min-w-0 flex-1 px-1 text-xs text-fg-subtle">{editing ? "⋮⋮ drag or ↑↓ = move · 🗑 = remove" : "Tap = select (preview on the laptop) · ▶ or double-tap = LIVE"}</p>
         <button onClick={onAdd} className="btn btn-secondary h-10 shrink-0 px-3" data-testid="remote-add">
           <Plus className="h-4 w-4" /> Add
         </button>
@@ -52,7 +52,7 @@ export const ScheduleTab: React.FC<TabProps & { onAdd: () => void; library?: Rem
           className={`btn h-10 shrink-0 px-3 ${editing ? "btn-primary" : "btn-ghost"}`}
           data-testid="remote-edit-schedule"
         >
-          {editing ? "Tapos" : "Ayusin"}
+          {editing ? "Done" : "Arrange"}
         </button>
       </div>
       {list.map((item, idx) => {
@@ -66,7 +66,7 @@ export const ScheduleTab: React.FC<TabProps & { onAdd: () => void; library?: Rem
                 {...reorder.gripProps(idx)}
                 disabled={disabled || schedule.length <= 1}
                 className="-ml-1 flex h-11 w-9 shrink-0 cursor-grab items-center justify-center rounded text-fg-subtle active:cursor-grabbing disabled:opacity-40"
-                aria-label={`I-drag para ilipat: ${item.title}`}
+                aria-label={`Drag to move: ${item.title}`}
                 data-testid={`remote-grip-${idx}`}
               >
                 <GripVertical className="h-5 w-5" />
@@ -85,26 +85,26 @@ export const ScheduleTab: React.FC<TabProps & { onAdd: () => void; library?: Rem
                     className="btn h-10 shrink-0 bg-live px-3 text-white"
                     data-testid={`remote-remove-confirm-${idx}`}
                   >
-                    Tanggalin
+                    Remove
                   </button>
-                  <button onClick={() => setConfirmId(null)} className="btn btn-ghost btn-icon h-10 w-10 shrink-0" aria-label="Huwag">
+                  <button onClick={() => setConfirmId(null)} className="btn btn-ghost btn-icon h-10 w-10 shrink-0" aria-label="No">
                     <X className="h-4 w-4" />
                   </button>
                 </>
               ) : (
                 <>
-                  <button disabled={disabled || idx === 0} onClick={() => cmd({ type: "move", itemId: item.id, dir: "up" })} className="btn btn-ghost btn-icon h-11 w-11 shrink-0" aria-label={`Itaas: ${item.title}`}>
+                  <button disabled={disabled || idx === 0} onClick={() => cmd({ type: "move", itemId: item.id, dir: "up" })} className="btn btn-ghost btn-icon h-11 w-11 shrink-0" aria-label={`Move up: ${item.title}`}>
                     <ArrowUp className="h-4 w-4" />
                   </button>
-                  <button disabled={disabled || idx === schedule.length - 1} onClick={() => cmd({ type: "move", itemId: item.id, dir: "down" })} className="btn btn-ghost btn-icon h-11 w-11 shrink-0" aria-label={`Ibaba: ${item.title}`}>
+                  <button disabled={disabled || idx === schedule.length - 1} onClick={() => cmd({ type: "move", itemId: item.id, dir: "down" })} className="btn btn-ghost btn-icon h-11 w-11 shrink-0" aria-label={`Move down: ${item.title}`}>
                     <ArrowDown className="h-4 w-4" />
                   </button>
                   <button
                     disabled={disabled || schedule.length <= 1}
                     onClick={() => setConfirmId(item.id)}
                     className="btn btn-ghost btn-icon h-11 w-11 shrink-0 text-live-text"
-                    aria-label={`Tanggalin: ${item.title}`}
-                    title={schedule.length <= 1 ? "Kailangang may isang item man lang" : undefined}
+                    aria-label={`Remove: ${item.title}`}
+                    title={schedule.length <= 1 ? "There must be at least one item" : undefined}
                     data-testid={`remote-remove-${idx}`}
                   >
                     <Trash2 className="h-4 w-4" />
@@ -147,7 +147,7 @@ export const ScheduleTab: React.FC<TabProps & { onAdd: () => void; library?: Rem
                           <span className={isLive ? "font-semibold text-live-text" : isSel ? "font-semibold text-accent-text" : "text-fg-muted"}>{s.label}</span>
                           {s.hasImage && <ImageIcon className="h-3 w-3 text-fg-subtle" />}
                         </div>
-                        <div className="line-clamp-2 text-sm text-fg">{s.text || (s.hasImage ? "(larawan)" : "")}</div>
+                        <div className="line-clamp-2 text-sm text-fg">{s.text || (s.hasImage ? "(picture)" : "")}</div>
                       </div>
                       {s.edit && (
                         <button

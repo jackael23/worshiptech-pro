@@ -217,7 +217,7 @@ export function registerBillingRoutes(app: Express, hooks: { onPlanChange?: (acc
   });
 
   if (!enabled) {
-    const off = (_req: Request, res: Response) => res.status(503).json({ error: "Hindi naka-setup ang online na bayad sa server na ito." });
+    const off = (_req: Request, res: Response) => res.status(503).json({ error: "Online payment is not set up on this server." });
     app.get("/api/billing/status", off);
     app.post(["/api/billing/checkout", "/api/billing/confirm", "/api/billing/webhook"], off);
     return;
@@ -232,33 +232,33 @@ export function registerBillingRoutes(app: Express, hooks: { onPlanChange?: (acc
   app.get("/api/billing/status", async (req, res) => {
     try {
       const account = await accountOf(req);
-      if (!account) return res.status(401).json({ error: "Mag-login muna." });
+      if (!account) return res.status(401).json({ error: "Please log in first." });
       res.json(await statusOf(account));
     } catch (err) {
       console.error("[billing] status:", (err as Error).message);
-      res.status(502).json({ error: "Hindi mabasa ang plan ngayon." });
+      res.status(502).json({ error: "Could not read your plan right now." });
     }
   });
 
   const checkoutTries = new Map<string, { count: number; resetAt: number }>();
   app.post("/api/billing/checkout", json, async (req, res) => {
     try {
-      if (!sameOrigin(req)) return res.status(403).json({ error: "Hindi pinapayagan." });
+      if (!sameOrigin(req)) return res.status(403).json({ error: "Not allowed." });
       const account = await accountOf(req);
-      if (!account) return res.status(401).json({ error: "Mag-login muna." });
+      if (!account) return res.status(401).json({ error: "Please log in first." });
       const plan = PLANS.find((p) => p.id === req.body?.plan && p.available);
       const period = (Object.keys(PERIODS) as Period[]).find((p) => p === req.body?.period);
-      if (!plan || !period) return res.status(400).json({ error: "Hindi available ang plan na iyon." });
+      if (!plan || !period) return res.status(400).json({ error: "That plan is not available." });
 
       const now = Date.now();
       let b = checkoutTries.get(account);
       if (!b || now >= b.resetAt) checkoutTries.set(account, (b = { count: 0, resetAt: now + RL.CHECKOUT_WINDOW_MS }));
-      if (++b.count > RL.CHECKOUT_MAX) return res.status(429).json({ error: "Sobrang daming subok. Subukan ulit mamaya." });
+      if (++b.count > RL.CHECKOUT_MAX) return res.status(429).json({ error: "Too many tries. Please try again later." });
 
       const months = PERIODS[period];
       const amount = (period === "year" ? plan.monthly * YEAR_PAYS_FOR : plan.monthly) * 100; // centavos
       const appUrl = /^https?:\/\//.test(process.env.APP_URL || "") ? process.env.APP_URL!.replace(/\/+$/, "") : `${req.protocol}://${req.get("host")}`;
-      const label = `WorshipTech-Pro ${plan.name} — ${period === "year" ? "1 taon" : "1 buwan"}`;
+      const label = `WorshipTech-Pro ${plan.name} — ${period === "year" ? "1 year" : "1 month"}`;
       const pr = await paymongo("/checkout_sessions", {
         method: "POST",
         body: JSON.stringify({
@@ -281,7 +281,7 @@ export function registerBillingRoutes(app: Express, hooks: { onPlanChange?: (acc
       const url = pj?.data?.attributes?.checkout_url;
       if (!pr.ok || typeof csId !== "string" || !CS_ID_ONE.test(csId) || typeof url !== "string" || !/^https?:\/\//.test(url)) {
         console.error(`[billing] checkout: PayMongo HTTP ${pr.status}`, JSON.stringify(pj?.errors ?? pj)?.slice(0, 500));
-        return res.status(502).json({ error: "Hindi mabuksan ang bayaran ngayon. Subukan ulit mamaya." });
+        return res.status(502).json({ error: "Could not open the payment page right now. Please try again later." });
       }
       const order: OrderDoc = { _id: `order:${csId}`, type: "order", account, plan: plan.id, months, amount, status: "pending", createdAt: new Date(now).toISOString() };
       const sr = await couch(orderPath(csId), { method: "PUT", body: JSON.stringify(order) });
@@ -289,15 +289,15 @@ export function registerBillingRoutes(app: Express, hooks: { onPlanChange?: (acc
       res.json({ url });
     } catch (err) {
       console.error("[billing] checkout:", (err as Error).message);
-      res.status(502).json({ error: "Hindi mabuksan ang bayaran ngayon. Subukan ulit mamaya." });
+      res.status(502).json({ error: "Could not open the payment page right now. Please try again later." });
     }
   });
 
   app.post("/api/billing/confirm", json, async (req, res) => {
     try {
-      if (!sameOrigin(req)) return res.status(403).json({ error: "Hindi pinapayagan." });
+      if (!sameOrigin(req)) return res.status(403).json({ error: "Not allowed." });
       const account = await accountOf(req);
-      if (!account) return res.status(401).json({ error: "Mag-login muna." });
+      if (!account) return res.status(401).json({ error: "Please log in first." });
       const fr = await couch(`/${BILLING_DB}/_find`, { method: "POST", body: JSON.stringify({ selector: { type: "order", account, status: "pending" }, limit: 20 }) });
       const docs = fr.ok ? ((await fr.json()) as { docs?: OrderDoc[] }).docs || [] : [];
       // newest first; a few are enough (abandoned checkouts stay "pending" forever)
@@ -307,7 +307,7 @@ export function registerBillingRoutes(app: Express, hooks: { onPlanChange?: (acc
       res.json({ ...(await statusOf(account)), newlyPaid: paid });
     } catch (err) {
       console.error("[billing] confirm:", (err as Error).message);
-      res.status(502).json({ error: "Hindi ma-check ang bayad ngayon. Subukan ulit mamaya." });
+      res.status(502).json({ error: "Could not check the payment right now. Please try again later." });
     }
   });
 

@@ -154,7 +154,7 @@ export const StageScreen: React.FC = () => {
         <div className="pointer-events-none fixed inset-x-0 bottom-6 flex justify-center">
           <span className="inline-flex items-center gap-2 rounded-full bg-zinc-900/90 px-4 py-2 text-sm font-medium text-white ring-1 ring-white/15">
             <Maximize className="h-4 w-4" />
-            I-click o pindutin ang <kbd className="rounded border border-white/30 bg-white/10 px-1.5 font-mono text-xs">Enter</kbd> para fullscreen
+            Click or press <kbd className="rounded border border-white/30 bg-white/10 px-1.5 font-mono text-xs">Enter</kbd> for fullscreen
           </span>
         </div>
       )}
@@ -168,24 +168,24 @@ export const StageScreen: React.FC = () => {
       >
         <span className="inline-flex items-center gap-1.5 pr-1">
           <span className={`h-2 w-2 rounded-full ${state ? "bg-emerald-500" : "bg-zinc-500"}`} />
-          {state ? "Stage · naka-sync" : "Hindi pa konektado"}
+          {state ? "Stage · in sync" : "Not connected yet"}
         </span>
         <span className="mx-1 h-4 w-px bg-white/15" />
         <span className="text-zinc-400">Transpose</span>
         <button onClick={() => setP({ transpose: Math.max(-11, prefs.transpose - 1) })} className="rounded-md p-1 hover:bg-white/10" aria-label="Transpose down" data-testid="stage-transpose-down">
           <Minus className="h-3.5 w-3.5" />
         </button>
-        <button onClick={() => setP({ transpose: 0 })} className="min-w-8 rounded-md px-1 py-0.5 font-mono tabular-nums hover:bg-white/10" title="Balik sa orihinal">
+        <button onClick={() => setP({ transpose: 0 })} className="min-w-8 rounded-md px-1 py-0.5 font-mono tabular-nums hover:bg-white/10" title="Back to original">
           {prefs.transpose > 0 ? `+${prefs.transpose}` : prefs.transpose}
         </button>
         <button onClick={() => setP({ transpose: Math.min(11, prefs.transpose + 1) })} className="rounded-md p-1 hover:bg-white/10" aria-label="Transpose up" data-testid="stage-transpose-up">
           <Plus className="h-3.5 w-3.5" />
         </button>
         <span className="mx-1 h-4 w-px bg-white/15" />
-        <button onClick={() => setP({ size: Math.max(0.6, +(prefs.size - 0.1).toFixed(2)) })} className="rounded-md px-1.5 py-0.5 hover:bg-white/10" aria-label="Mas maliit na text">
+        <button onClick={() => setP({ size: Math.max(0.6, +(prefs.size - 0.1).toFixed(2)) })} className="rounded-md px-1.5 py-0.5 hover:bg-white/10" aria-label="Smaller text">
           A−
         </button>
-        <button onClick={() => setP({ size: Math.min(1.8, +(prefs.size + 0.1).toFixed(2)) })} className="rounded-md px-1.5 py-0.5 text-sm hover:bg-white/10" aria-label="Mas malaking text">
+        <button onClick={() => setP({ size: Math.min(1.8, +(prefs.size + 0.1).toFixed(2)) })} className="rounded-md px-1.5 py-0.5 text-sm hover:bg-white/10" aria-label="Bigger text">
           A+
         </button>
         <button
@@ -197,7 +197,7 @@ export const StageScreen: React.FC = () => {
           Chords
         </button>
         <span className="mx-1 h-4 w-px bg-white/15" />
-        <button onClick={toggleFullscreen} className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 font-medium hover:bg-white/10" title="Fullscreen (o i-click ang screen / Enter). Esc = lumabas">
+        <button onClick={toggleFullscreen} className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 font-medium hover:bg-white/10" title="Fullscreen (or click the screen / Enter). Esc = exit">
           {isFullscreen ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}
           {isFullscreen ? "Exit" : "Fullscreen"}
         </button>
@@ -261,7 +261,7 @@ export const StageView: React.FC<{
         {/* current slide */}
         <div className="flex min-h-0 flex-1 flex-col justify-center overflow-hidden py-[2cqmin]" style={{ fontSize: `${STAGE_TEXT_BASE * prefs.size}cqmin` }}>
           {!state ? (
-            <p className="text-center text-[0.5em] text-zinc-500">Naghihintay sa WorshipTech-Pro… Buksan ang Simulator sa kabilang window.</p>
+            <p className="text-center text-[0.5em] text-zinc-500">Waiting for WorshipTech-Pro… Open the Simulator in the other window.</p>
           ) : !live ? (
             <p className="text-center text-[0.6em] text-zinc-500">Standby</p>
           ) : state.currentSlideText ? (
@@ -274,7 +274,7 @@ export const StageView: React.FC<{
               className="font-semibold"
             />
           ) : (
-            <p className="text-center text-[0.6em] text-zinc-400">(larawan sa projector)</p>
+            <p className="text-center text-[0.6em] text-zinc-400">(picture on the projector)</p>
           )}
           {live && state!.currentSlideNotes && (
             <p className="mt-[0.6em] whitespace-pre-line text-[0.5em] text-emerald-300">

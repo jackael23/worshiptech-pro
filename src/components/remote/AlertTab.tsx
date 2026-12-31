@@ -10,7 +10,7 @@ export const AlertTab: React.FC<TabProps> = (props) => {
   const [target, setTarget] = useState<"projector" | "stage">("projector");
   return (
     <div className="mx-auto max-w-xl space-y-3 p-3">
-      <div className="grid grid-cols-2 gap-1 rounded-xl bg-surface-3 p-1" role="tablist" aria-label="Saan ipapakita">
+      <div className="grid grid-cols-2 gap-1 rounded-xl bg-surface-3 p-1" role="tablist" aria-label="Where to show it">
         {(
           [
             ["projector", "Projector", "congregation"],
@@ -43,10 +43,10 @@ const ProjectorAlert: React.FC<TabProps> = ({ snap, cmd, disabled }) => {
       <div className={live.nurseryAlertActive ? "notice-warn" : "notice-info"} role="status">
         {live.nurseryAlertActive ? (
           <>
-            <b>Nasa screen:</b> {live.nurseryAlertText}
+            <b>On screen:</b> {live.nurseryAlertText}
           </>
         ) : (
-          "Walang alert sa screen."
+          "No alert on the screen."
         )}
       </div>
       <label htmlFor="remote-alert" className="eyebrow block">
@@ -58,7 +58,7 @@ const ProjectorAlert: React.FC<TabProps> = ({ snap, cmd, disabled }) => {
         maxLength={200}
         rows={3}
         onChange={(e) => setText(e.target.value)}
-        placeholder="hal. Nursery: Parent #104, paki-punta po sa Nursery"
+        placeholder="e.g. Nursery: Parent #104, please come to the Nursery"
         className="input min-h-24 w-full py-2 text-base"
       />
       <div className="grid grid-cols-2 gap-2">
@@ -90,14 +90,14 @@ const StageAlert: React.FC<TabProps> = ({ snap, cmd, disabled }) => {
       <div className={live.stageMessageActive ? "notice-warn" : "notice-info"} role="status">
         {live.stageMessageActive ? (
           <>
-            <b>Nasa Stage:</b> {live.stageMessageText}
+            <b>On Stage:</b> {live.stageMessageText}
           </>
         ) : (
-          "Walang announcement sa Stage screen."
+          "No announcement on the Stage screen."
         )}
       </div>
       <label htmlFor="remote-stage-msg" className="eyebrow block">
-        Mensahe sa musicians
+        Message to the musicians
       </label>
       <input
         id="remote-stage-msg"
@@ -105,7 +105,7 @@ const StageAlert: React.FC<TabProps> = ({ snap, cmd, disabled }) => {
         value={text}
         maxLength={200}
         onChange={(e) => setText(e.target.value)}
-        placeholder="hal. Ulitin ang chorus"
+        placeholder="e.g. Repeat the chorus"
         className="input h-12 w-full text-base"
       />
       <div className="grid grid-cols-2 gap-2">
@@ -117,12 +117,12 @@ const StageAlert: React.FC<TabProps> = ({ snap, cmd, disabled }) => {
       </div>
       <label className="flex cursor-pointer items-center gap-2 text-sm text-fg-muted">
         <input type="checkbox" checked={blink} onChange={() => setBlink((b) => !b)} className="h-4 w-4 accent-[var(--c-accent)]" />
-        Kumislap pag bagong labas
+        Flash when it first shows
       </label>
       <div className="grid grid-cols-[2fr_1fr] gap-2">
         <button disabled={disabled || !t} onClick={() => cmd({ type: "stage-msg", text: t, show: true, blink })} className="btn btn-primary h-14 rounded-xl text-sm" data-testid="remote-stage-send">
           <Megaphone className="h-4 w-4" />
-          {live.stageMessageActive ? "Update sa Stage" : "Send sa Stage"}
+          {live.stageMessageActive ? "Update Stage" : "Send to Stage"}
         </button>
         <button disabled={disabled || !live.stageMessageActive} onClick={() => cmd({ type: "stage-msg", text: "", show: false, blink: false })} className="btn btn-danger h-14 rounded-xl text-sm">
           Hide

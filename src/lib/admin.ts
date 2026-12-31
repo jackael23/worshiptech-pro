@@ -117,8 +117,8 @@ export const ACCOUNT_ID_RE = /^[A-Za-z0-9]{20,128}$/;
 
 export const describeAdminError = (e: unknown): string => {
   const code = (e as { code?: string })?.code || "";
-  if (code === "permission-denied") return "Walang access. Ang admin lang ang makakagawa nito.";
-  if (code === "unavailable") return "Walang internet. Subukan ulit.";
-  if (code === "resource-exhausted") return "Naabot ang libreng quota ng Firebase ngayong araw. Subukan ulit bukas.";
-  return code ? `Error: ${code}` : "May error. Subukan ulit.";
+  if (code === "permission-denied") return "No access. Only the admin can do this.";
+  if (code === "unavailable") return "No internet. Please try again.";
+  if (code === "resource-exhausted") return "Today's free Firebase quota is used up. Please try again tomorrow.";
+  return code ? `Error: ${code}` : "Something went wrong. Please try again.";
 };

@@ -27,32 +27,32 @@ const SlideSizeBar: React.FC<TabProps> = ({ snap, cmd, disabled }) => {
   const note = !fit
     ? null
     : fit.overflow
-      ? "Hindi kasya kahit pinakamaliit — hatiin ang slide (Schedule → ✏️)."
+      ? "Does not fit even at the smallest size — split the slide (Schedule → ✏️)."
       : fit.ratio < 0.98 && st!.scale * size > 1
-        ? `Pinaliit ng auto-fit sa ${Math.round(fit.ratio * 100)}% — hindi na lalaki kahit pindutin ang +.`
+        ? `Auto-fit shrank it to ${Math.round(fit.ratio * 100)}% — pressing + will not make it bigger.`
         : null;
   return (
     <div className="rounded-lg border border-line bg-surface-2 p-2" data-testid="remote-size">
       <div className="flex items-center gap-2">
         <div className="min-w-0 flex-1 text-xs">
-          <div className="eyebrow">Laki ng text</div>
+          <div className="eyebrow">Text size</div>
           <div className="truncate text-fg-muted">
             {onAir ? "LIVE" : "Preview"} · {slide.label || `Slide ${idx + 1}`}
           </div>
         </div>
-        <button disabled={disabled || size <= SCALE_MIN} onClick={() => set(size - 0.1)} className="btn btn-secondary btn-icon h-11 w-11 rounded-md" aria-label="Liitan ang text ng slide na ito" data-testid="remote-size-minus">
+        <button disabled={disabled || size <= SCALE_MIN} onClick={() => set(size - 0.1)} className="btn btn-secondary btn-icon h-11 w-11 rounded-md" aria-label="Make this slide's text smaller" data-testid="remote-size-minus">
           <Minus className="h-5 w-5" />
         </button>
         <button
           disabled={disabled || size === 1}
           onClick={() => set(1)}
           className={`btn h-11 min-w-16 rounded-md px-2 font-mono text-sm tabular-nums ${size !== 1 ? "bg-accent-soft text-accent-text ring-1 ring-accent/60" : "btn-ghost text-fg-muted"}`}
-          aria-label={size !== 1 ? `Laki ${Math.round(size * 100)}% — pindutin para ibalik sa 100%` : "Laki 100%"}
+          aria-label={size !== 1 ? `Size ${Math.round(size * 100)}% — press to go back to 100%` : "Size 100%"}
           data-testid="remote-size-value"
         >
           {Math.round(size * 100)}%
         </button>
-        <button disabled={disabled || size >= SCALE_MAX} onClick={() => set(size + 0.1)} className="btn btn-secondary btn-icon h-11 w-11 rounded-md" aria-label="Lakihan ang text ng slide na ito" data-testid="remote-size-plus">
+        <button disabled={disabled || size >= SCALE_MAX} onClick={() => set(size + 0.1)} className="btn btn-secondary btn-icon h-11 w-11 rounded-md" aria-label="Make this slide's text bigger" data-testid="remote-size-plus">
           <Plus className="h-5 w-5" />
         </button>
       </div>
@@ -90,11 +90,11 @@ export const LiveTab: React.FC<TabProps> = ({ snap, cmd, disabled }) => {
 
       <div className="flex items-center gap-3 rounded-lg border border-line bg-surface-2 p-3">
         <div className="w-24 shrink-0 overflow-hidden rounded-md ring-1 ring-line">
-          {next ? <SlideScreen slide={next} background={next.background} textScale={6} textStyle={next.textStyle} bgSettings={next.bgSettings} ariaHidden /> : <div className="grid aspect-video place-items-center bg-surface-2 text-xs text-fg-subtle">Wala na</div>}
+          {next ? <SlideScreen slide={next} background={next.background} textScale={6} textStyle={next.textStyle} bgSettings={next.bgSettings} ariaHidden /> : <div className="grid aspect-video place-items-center bg-surface-2 text-xs text-fg-subtle">No more</div>}
         </div>
         <div className="min-w-0 text-xs">
           <div className="eyebrow mb-0.5 tracking-[0.14em] text-accent-text">Next</div>
-          <div className="truncate text-sm text-fg">{next ? next.label : "(dulo ng item)"}</div>
+          <div className="truncate text-sm text-fg">{next ? next.label : "(end of item)"}</div>
           <div className="line-clamp-2 text-fg-muted">{next?.text.split("\n")[0]}</div>
         </div>
       </div>
@@ -172,7 +172,7 @@ export const LiveTab: React.FC<TabProps> = ({ snap, cmd, disabled }) => {
                     <span className={`truncate ${isLive ? "font-semibold text-live-text" : "font-medium text-fg"}`}>{s.label}</span>
                     {isLive && <span className="badge badge-live ml-auto px-1 py-0 leading-4">LIVE</span>}
                   </span>
-                  <span className="mt-0.5 line-clamp-2 text-xs text-fg-muted">{s.text.split("\n")[0] || (s.hasImage ? "(larawan)" : "")}</span>
+                  <span className="mt-0.5 line-clamp-2 text-xs text-fg-muted">{s.text.split("\n")[0] || (s.hasImage ? "(picture)" : "")}</span>
                 </button>
               );
             })}
@@ -186,7 +186,7 @@ export const LiveTab: React.FC<TabProps> = ({ snap, cmd, disabled }) => {
           disabled={disabled || !prevSong}
           onClick={() => goSong(prevSong)}
           className="btn btn-secondary h-14 min-w-0 justify-start rounded-xl px-3 text-left"
-          aria-label={prevSong ? `Prev song: ${prevSong.title}` : "Prev song (wala na)"}
+          aria-label={prevSong ? `Prev song: ${prevSong.title}` : "Prev song (no more)"}
           data-testid="remote-prev-song"
         >
           <ChevronsLeft className="h-5 w-5 shrink-0" />
@@ -199,7 +199,7 @@ export const LiveTab: React.FC<TabProps> = ({ snap, cmd, disabled }) => {
           disabled={disabled || !nextSong}
           onClick={() => goSong(nextSong)}
           className="btn btn-secondary h-14 min-w-0 justify-end rounded-xl px-3 text-right"
-          aria-label={nextSong ? `Next song: ${nextSong.title}` : "Next song (wala na)"}
+          aria-label={nextSong ? `Next song: ${nextSong.title}` : "Next song (no more)"}
           data-testid="remote-next-song"
         >
           <span className="min-w-0">

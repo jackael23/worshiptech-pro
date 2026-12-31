@@ -25,9 +25,9 @@ const Tick = () => (
 );
 
 const MODES: { id: AppearanceMode; label: string; icon: React.ElementType; hint: string }[] = [
-  { id: "dark", label: "Dark", icon: Moon, hint: "Madilim (pang-booth)" },
-  { id: "light", label: "Light", icon: Sun, hint: "Maliwanag" },
-  { id: "auto", label: "Auto", icon: Monitor, hint: "Sumusunod sa setting ng Windows" },
+  { id: "dark", label: "Dark", icon: Moon, hint: "Dark (for the booth)" },
+  { id: "light", label: "Light", icon: Sun, hint: "Bright" },
+  { id: "auto", label: "Auto", icon: Monitor, hint: "Follows the Windows setting" },
 ];
 
 export const AppearancePanel: React.FC<Props> = ({ value, onChange, onClose }) => {
@@ -82,17 +82,17 @@ export const AppearancePanel: React.FC<Props> = ({ value, onChange, onClose }) =
     const video = f.type.startsWith("video/") || /\.(mp4|webm)$/i.test(f.name);
     const count = media.filter((m) => m.kind === (video ? "video" : "image")).length;
     if (count >= (video ? MEDIA_LIMITS.MAX_VIDEOS : MEDIA_LIMITS.MAX_IMAGES)) {
-      setNotice(`Puno na ang ${video ? "videos" : "larawan"} sa Media tab (max ${video ? MEDIA_LIMITS.MAX_VIDEOS : MEDIA_LIMITS.MAX_IMAGES}). Mag-delete muna doon.`);
+      setNotice(`No more room for ${video ? "videos" : "pictures"} in the Media tab (max ${video ? MEDIA_LIMITS.MAX_VIDEOS : MEDIA_LIMITS.MAX_IMAGES}). Delete some there first.`);
       return;
     }
     setNotice(null);
-    setBusy(video ? "Ina-upload ang video (sandali lang)…" : "Ina-upload ang larawan…");
+    setBusy(video ? "Uploading the video (one moment)…" : "Uploading the picture…");
     try {
       const id = await (video ? addVideoFile(f) : addImageFile(f));
       await refresh();
       pickBg(id);
     } catch (err: any) {
-      setNotice(err?.message || `"${f.name}": hindi nabasa.`);
+      setNotice(err?.message || `"${f.name}": could not be read.`);
     } finally {
       setBusy(null);
     }
@@ -122,9 +122,9 @@ export const AppearancePanel: React.FC<Props> = ({ value, onChange, onClose }) =
       <div className="flex items-center justify-between border-b border-line px-4 py-2.5">
         <div>
           <div className="text-sm font-semibold text-fg">Appearance</div>
-          <div className="text-xs text-fg-subtle">Itsura ng app (hindi ng projector)</div>
+          <div className="text-xs text-fg-subtle">Look of the app (not the projector)</div>
         </div>
-        <button type="button" onClick={onClose} className="btn btn-ghost btn-icon tap-target" aria-label="Isara ang Appearance">
+        <button type="button" onClick={onClose} className="btn btn-ghost btn-icon tap-target" aria-label="Close Appearance">
           <X className="h-4 w-4" />
         </button>
       </div>
@@ -145,7 +145,7 @@ export const AppearancePanel: React.FC<Props> = ({ value, onChange, onClose }) =
 
         {/* Accent */}
         <section>
-          <div className="eyebrow mb-1.5">Kulay (accent)</div>
+          <div className="eyebrow mb-1.5">Color (accent)</div>
           <div className="flex flex-wrap gap-2" role="group" aria-label="Accent color">
             {ACCENTS.map((a) => {
               const on = value.accent === a.id;
@@ -170,7 +170,7 @@ export const AppearancePanel: React.FC<Props> = ({ value, onChange, onClose }) =
         {/* Background */}
         <section className="space-y-2.5">
           <div className="flex items-center justify-between gap-2">
-            <div className="eyebrow">Background ng app</div>
+            <div className="eyebrow">App background</div>
             <button type="button" onClick={() => inputRef.current?.click()} disabled={!!busy} className="btn btn-secondary btn-sm tap-target">
               <ImagePlus className="h-3.5 w-3.5" />
               Upload
@@ -184,10 +184,10 @@ export const AppearancePanel: React.FC<Props> = ({ value, onChange, onClose }) =
             </p>
           )}
           {notice && <p className="notice-warn">{notice}</p>}
-          {missing && <p className="notice-warn">Wala na sa browser na ito ang napiling larawan/video (na-delete o hindi pa nasi-sync).</p>}
+          {missing && <p className="notice-warn">The chosen picture/video is no longer in this browser (deleted or not synced yet).</p>}
 
           <div className="grid grid-cols-3 gap-2">
-            <button type="button" onClick={() => pickBg("")} className={tileCls(!hasBg)} aria-pressed={!hasBg} aria-label="Walang background (plain)">
+            <button type="button" onClick={() => pickBg("")} className={tileCls(!hasBg)} aria-pressed={!hasBg} aria-label="No background (plain)">
               <div className="grid aspect-video place-items-center bg-surface-2 text-fg-subtle">
                 <Ban className="h-5 w-5" />
               </div>
@@ -200,18 +200,18 @@ export const AppearancePanel: React.FC<Props> = ({ value, onChange, onClose }) =
           <div className="grid grid-cols-3 gap-2">{nature.map(sceneTile)}</div>
 
           <div className="eyebrow pt-1">
-            Mula sa Media tab <span className="font-mono font-normal normal-case tracking-normal">{media.length}</span>
+            From the Media tab <span className="font-mono font-normal normal-case tracking-normal">{media.length}</span>
           </div>
           {media.length === 0 ? (
             <p className="rounded-lg border border-dashed border-line-strong p-3 text-xs text-fg-subtle">
-              Wala pang larawan o video. Pindutin ang <strong>Upload</strong> para gamitin ang sarili mong litrato (hal. bundok, dagat, simbahan).
+              No pictures or videos yet. Press <strong>Upload</strong> to use your own photo (e.g. mountains, sea, church).
             </p>
           ) : (
             <div className="grid grid-cols-3 gap-2">
               {media.map((m) => (
                 <button type="button" key={m.id} onClick={() => pickBg(m.id)} className={tileCls(value.bg.id === m.id)} aria-pressed={value.bg.id === m.id} aria-label={`Background: ${m.name}${m.kind === "video" ? " (video)" : ""}`}>
                   <div className="relative aspect-video overflow-hidden bg-black">
-                    {m.thumbUrl ? <img src={m.thumbUrl} alt="" className="h-full w-full object-cover" draggable={false} /> : <div className="grid h-full place-items-center text-xs text-zinc-400">nagsi-sync…</div>}
+                    {m.thumbUrl ? <img src={m.thumbUrl} alt="" className="h-full w-full object-cover" draggable={false} /> : <div className="grid h-full place-items-center text-xs text-zinc-400">syncing…</div>}
                     {m.kind === "video" && (
                       <span className="absolute bottom-1 left-1 inline-flex items-center gap-0.5 rounded bg-black/70 px-1 py-0.5 font-mono text-[11px] text-white">
                         <Play className="h-2.5 w-2.5 fill-current" /> video
@@ -227,7 +227,7 @@ export const AppearancePanel: React.FC<Props> = ({ value, onChange, onClose }) =
 
           {hasBg && (
             <div className="grid grid-cols-[auto_minmax(0,1fr)_2.5rem] items-center gap-x-2 gap-y-1.5 rounded-lg border border-line bg-surface-2 p-2.5 text-xs">
-              <label htmlFor="app-bg-dim" className="eyebrow" title="Mas mataas = mas malinaw basahin ang mga panel">
+              <label htmlFor="app-bg-dim" className="eyebrow" title="Higher = the panels are easier to read">
                 Dim
               </label>
               <input id="app-bg-dim" type="range" min={0} max={80} step={5} value={Math.round(value.bg.dim * 100)} onChange={(e) => setBg({ dim: Number(e.target.value) / 100 })} className="h-7 accent-[var(--c-accent)]" />
@@ -241,12 +241,12 @@ export const AppearancePanel: React.FC<Props> = ({ value, onChange, onClose }) =
                   <span className="text-right font-mono tabular-nums text-fg">{value.bg.blur}</span>
                 </>
               )}
-              <span className="eyebrow">Galaw</span>
-              <div className="seg col-span-2 grid grid-cols-2" role="group" aria-label="Galaw ng background">
+              <span className="eyebrow">Motion</span>
+              <div className="seg col-span-2 grid grid-cols-2" role="group" aria-label="Background motion">
                 <button type="button" onClick={() => set({ motion: true })} aria-pressed={value.motion} className="seg-item">
                   On
                 </button>
-                <button type="button" onClick={() => set({ motion: false })} aria-pressed={!value.motion} className="seg-item" title="Patigilin ang animation (hal. kung bumabagal ang laptop)">
+                <button type="button" onClick={() => set({ motion: false })} aria-pressed={!value.motion} className="seg-item" title="Stop the animation (e.g. if the laptop slows down)">
                   Off
                 </button>
               </div>
@@ -256,10 +256,10 @@ export const AppearancePanel: React.FC<Props> = ({ value, onChange, onClose }) =
       </div>
 
       <div className="flex items-center justify-between gap-2 border-t border-line px-4 py-2.5">
-        <span className="text-xs text-fg-subtle">Naka-save sa browser na ito</span>
+        <span className="text-xs text-fg-subtle">Saved in this browser</span>
         <button type="button" onClick={() => onChange({ ...DEFAULT_APPEARANCE, bg: { ...DEFAULT_BG } })} className="btn btn-ghost btn-sm tap-target">
           <RotateCcw className="h-3.5 w-3.5" />
-          Ibalik sa default
+          Reset to default
         </button>
       </div>
     </div>

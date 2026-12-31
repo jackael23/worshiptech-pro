@@ -25,7 +25,7 @@ export const LibraryTab: React.FC<{
         </button>
       </div>
       {!library ? (
-        <p className="p-4 text-center text-sm text-fg-muted">Hinihintay ang listahan mula sa laptop…</p>
+        <p className="p-4 text-center text-sm text-fg-muted">Waiting for the list from the laptop…</p>
       ) : part === "songs" ? (
         <SongsPart library={library} cmd={cmd} disabled={disabled} toast={toast} />
       ) : (
@@ -57,11 +57,11 @@ const SongsPart: React.FC<{ library: RemoteLibrary; cmd: (c: RemoteCmd) => void;
       <div className="flex gap-2">
         <label className="relative block min-w-0 flex-1">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-fg-subtle" />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Hanapin ang kanta…" className="input h-11 w-full pl-9 text-base" aria-label="Hanapin ang kanta" data-testid="remote-song-search" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search songs…" className="input h-11 w-full pl-9 text-base" aria-label="Search songs" data-testid="remote-song-search" />
         </label>
         {/* 2026-12-09 (Mira): new song from the phone — the search text becomes its title */}
-        <button disabled={disabled} onClick={() => setAdding(true)} className="btn btn-primary h-11 shrink-0 px-3" aria-label="Bagong kanta" data-testid="remote-newsong-open">
-          <Plus className="h-4 w-4" /> Bago
+        <button disabled={disabled} onClick={() => setAdding(true)} className="btn btn-primary h-11 shrink-0 px-3" aria-label="New song" data-testid="remote-newsong-open">
+          <Plus className="h-4 w-4" /> New
         </button>
       </div>
       {adding && (
@@ -82,18 +82,18 @@ const SongsPart: React.FC<{ library: RemoteLibrary; cmd: (c: RemoteCmd) => void;
         />
       )}
       <div className="flex flex-wrap gap-1.5">
-        {chip("all", "Lahat")}
+        {chip("all", "All")}
         {chip("mine", "My Songs")}
         {chip("hymns", "Hymns")}
-        {chip("chords", "♪ May chords")}
+        {chip("chords", "♪ Has chords")}
       </div>
-      {list.length === 0 && <p className="p-4 text-center text-sm text-fg-muted">Walang kanta na tugma.</p>}
+      {list.length === 0 && <p className="p-4 text-center text-sm text-fg-muted">No matching songs.</p>}
       <div className="space-y-1.5">
         {list.slice(0, MAX_SONG_ROWS).map((s) => (
           <div key={s.id} className="flex min-h-[56px] items-center gap-2 rounded-lg border border-line bg-surface px-3 py-1.5" data-testid="remote-song-row">
             <div className="min-w-0 flex-1">
               <div className="truncate text-[15px] font-medium">
-                {s.title} {s.chords && <span className="text-amber-400" title="May chords">♪</span>}
+                {s.title} {s.chords && <span className="text-amber-400" title="Has chords">♪</span>}
               </div>
               <div className="truncate text-xs text-fg-subtle">
                 {[s.mine ? "" : "Hymn", s.key ? `Key ${s.key}` : "", s.author || "", `${s.slides} slides`].filter(Boolean).join(" · ")}
@@ -103,7 +103,7 @@ const SongsPart: React.FC<{ library: RemoteLibrary; cmd: (c: RemoteCmd) => void;
               disabled={disabled}
               onClick={() => {
                 cmd({ type: "add-song", songId: s.id, live: false });
-                toast(`Naidagdag: ${s.title}`);
+                toast(`Added: ${s.title}`);
               }}
               className="btn btn-secondary h-11 shrink-0 px-3"
               aria-label={`Add: ${s.title}`}
@@ -124,7 +124,7 @@ const SongsPart: React.FC<{ library: RemoteLibrary; cmd: (c: RemoteCmd) => void;
           </div>
         ))}
       </div>
-      {list.length > MAX_SONG_ROWS && <p className="p-2 text-center text-xs text-fg-subtle">{list.length - MAX_SONG_ROWS} pa — mag-search para makita.</p>}
+      {list.length > MAX_SONG_ROWS && <p className="p-2 text-center text-xs text-fg-subtle">{list.length - MAX_SONG_ROWS} more — search to see them.</p>}
     </div>
   );
 };
@@ -154,7 +154,7 @@ const BiblePart: React.FC<{ library: RemoteLibrary; lookup: BibleLookupResult | 
   }, [lookup, myReq]);
 
   if (library.bibles.length === 0)
-    return <p className="notice-info text-sm">Walang naka-import na Bible sa laptop. Sa laptop: Simulator → Bibles → Import Bible (hal. Ang Dating Biblia, KJV).</p>;
+    return <p className="notice-info text-sm">No Bible has been imported on the laptop. On the laptop: Simulator → Bibles → Import Bible (e.g. Ang Dating Biblia, KJV).</p>;
 
   const ask = (q: { ref?: string; book?: number; chapter?: number }) => {
     const reqId = `r${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
@@ -168,7 +168,7 @@ const BiblePart: React.FC<{ library: RemoteLibrary; lookup: BibleLookupResult | 
   const send = (live: boolean) => {
     if (!result?.ok || result.book === undefined || !result.chapter || use.length === 0) return;
     cmd({ type: "add-verses", bibleId: result.bibleId || bibleId, book: result.book, chapter: result.chapter, verses: use.map((v) => v.v), live });
-    toast(`${live ? "LIVE" : "Naidagdag"}: ${result.bookName} ${result.chapter} (${use.length} verse${use.length > 1 ? "s" : ""})`);
+    toast(`${live ? "LIVE" : "Added"}: ${result.bookName} ${result.chapter} (${use.length} verse${use.length > 1 ? "s" : ""})`);
     setPicked(new Set());
   };
   const isTl = library.bibles.find((b) => b.id === bibleId)?.language === "tl";
@@ -191,12 +191,12 @@ const BiblePart: React.FC<{ library: RemoteLibrary; lookup: BibleLookupResult | 
         }}
         className="flex gap-2"
       >
-        <input value={ref} onChange={(e) => setRef(e.target.value)} placeholder="Juan 3:16, Awit 23…" className="input h-11 min-w-0 flex-1 text-base" aria-label="Bible reference" data-testid="remote-bible-ref" />
+        <input value={ref} onChange={(e) => setRef(e.target.value)} placeholder="John 3:16, Psalm 23…" className="input h-11 min-w-0 flex-1 text-base" aria-label="Bible reference" data-testid="remote-bible-ref" />
         <button type="submit" disabled={disabled || !ref.trim()} className="btn btn-primary h-11 px-4">
           <Search className="h-4 w-4" />
         </button>
         <button type="button" onClick={() => setBrowsing((b) => !b)} aria-pressed={browsing} className="btn btn-secondary h-11 px-3">
-          Aklat
+          Books
         </button>
       </form>
 
@@ -210,7 +210,7 @@ const BiblePart: React.FC<{ library: RemoteLibrary; lookup: BibleLookupResult | 
         </div>
       )}
 
-      {myReq && !result && <p className="p-3 text-center text-sm text-fg-muted">Hinahanap…</p>}
+      {myReq && !result && <p className="p-3 text-center text-sm text-fg-muted">Searching…</p>}
       {result && !result.ok && <p className="notice-warn text-sm">{result.error}</p>}
       {result?.ok && !browsing && (
         <>
@@ -223,17 +223,17 @@ const BiblePart: React.FC<{ library: RemoteLibrary; lookup: BibleLookupResult | 
                 value={result.chapter}
                 onChange={(e) => ask({ book: result.book, chapter: Number(e.target.value) })}
                 className="input h-10 w-24 text-sm"
-                aria-label="Kabanata"
+                aria-label="Chapter"
               >
                 {Array.from({ length: result.chapterCount }, (_, i) => (
                   <option key={i} value={i + 1}>
-                    Kab. {i + 1}
+                    Ch. {i + 1}
                   </option>
                 ))}
               </select>
             )}
           </div>
-          <p className="px-1 text-xs text-fg-subtle">Tap ang verse para piliin. Walang pinili = lahat ng nakalista (hanggang 60).</p>
+          <p className="px-1 text-xs text-fg-subtle">Tap verses to select them. None selected = all listed (up to 60).</p>
           <div className="space-y-1">
             {shown.map((v) => {
               const on = picked.has(v.v);
@@ -260,10 +260,10 @@ const BiblePart: React.FC<{ library: RemoteLibrary; lookup: BibleLookupResult | 
           {/* actions stay above the bottom tabs */}
           <div className="fixed inset-x-0 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-[2] flex gap-2 border-t border-line bg-surface/95 p-2 backdrop-blur">
             <button disabled={disabled || use.length === 0} onClick={() => send(false)} className="btn btn-secondary h-12 flex-1" data-testid="remote-verses-add">
-              <Plus className="h-4 w-4" /> Add {chosen.length ? `(${chosen.length})` : "lahat"}
+              <Plus className="h-4 w-4" /> Add {chosen.length ? `(${chosen.length})` : "all"}
             </button>
             <button disabled={disabled || use.length === 0} onClick={() => send(true)} className="btn h-12 flex-1 bg-live text-white" data-testid="remote-verses-live">
-              <Play className="h-4 w-4 fill-current" /> LIVE {chosen.length ? `(${chosen.length})` : "lahat"}
+              <Play className="h-4 w-4 fill-current" /> LIVE {chosen.length ? `(${chosen.length})` : "all"}
             </button>
           </div>
         </>

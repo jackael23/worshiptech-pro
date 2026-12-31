@@ -84,7 +84,7 @@ const linkCode = () => {
   return isValidCode(c) ? c : "";
 };
 type Mode = "detect" | "lan" | "cloud";
-const MSG_CLOUD_ENDED = "Pinalitan ang code sa laptop, o tapos na ang session. Ilagay ang bagong code.";
+const MSG_CLOUD_ENDED = "The code was changed on the laptop, or the session has ended. Enter the new code.";
 
 // 2026-12-09 (Mira): QR code on the laptop = `/?remote#pin=123456`. Read the PIN once, then take it out of the
 // address bar (and this history entry) at once, so it is not left on screen, in a bookmark or in a shared link.
@@ -274,7 +274,7 @@ export const RemoteControl: React.FC = () => {
           setUploadDone({ id: m.id, mediaId: typeof m.mediaId === "string" ? m.mediaId : undefined, error: typeof m.error === "string" ? m.error : undefined });
         // 2026-12-02 (Jarvis): reason "expired" = the login is over 24 h old (or the oldest of 50)
         else if (m.type === "logout")
-          logout(m.reason === "expired" ? "Nag-expire ang login. Ilagay ulit ang PIN." : "Pinalitan ang PIN sa laptop. Ilagay ang bagong PIN.");
+          logout(m.reason === "expired" ? "Your login expired. Enter the PIN again." : "The PIN was changed on the laptop. Enter the new PIN.");
       } catch {
         /* ignore */
       }
@@ -287,7 +287,7 @@ export const RemoteControl: React.FC = () => {
       try {
         const r = await fetch(`/api/remote/check?token=${encodeURIComponent(token)}`, { cache: "no-store" });
         if (stopped) return;
-        if (r.status === 401) return logout("Nag-expire ang login, na-restart, o pinalitan ang PIN sa laptop. Ilagay ulit ang PIN.");
+        if (r.status === 401) return logout("Your login expired, or the laptop restarted or changed its PIN. Enter the PIN again.");
       } catch {
         /* laptop not reachable yet */
       }
@@ -305,11 +305,11 @@ export const RemoteControl: React.FC = () => {
       buzz();
       // 2026-12-05: online remote
       if (mode === "cloud") {
-        if (!phone) return setToast("Kumokonekta pa…");
+        if (!phone) return setToast("Still connecting…");
         const r = await phone.send(c);
-        if (r === "rate") setToast("Dahan-dahan lang 🙂");
-        else if (r === "error") setToast("Hindi natuloy. May internet ba?");
-        else if (r === "ok" && !hostOn) setToast("Buksan ang Simulator sa laptop.");
+        if (r === "rate") setToast("One moment, slow down 🙂");
+        else if (r === "error") setToast("That did not go through. Is there internet?");
+        else if (r === "ok" && !hostOn) setToast("Open the Simulator on the laptop.");
         return;
       }
       try {
@@ -318,12 +318,12 @@ export const RemoteControl: React.FC = () => {
           headers: { "Content-Type": "application/json", "X-Remote-Token": token },
           body: JSON.stringify({ cmd: c }),
         });
-        if (r.status === 401) return logout("Mag-login ulit (PIN).");
-        if (r.status === 409) return setToast("Buksan ang Simulator sa laptop.");
-        if (r.status === 429) return setToast("Dahan-dahan lang 🙂");
-        if (!r.ok) setToast("Hindi natuloy. Subukan ulit.");
+        if (r.status === 401) return logout("Please log in again (PIN).");
+        if (r.status === 409) return setToast("Open the Simulator on the laptop.");
+        if (r.status === 429) return setToast("One moment, slow down 🙂");
+        if (!r.ok) setToast("That did not go through. Please try again.");
       } catch {
-        setToast("Hindi maabot ang laptop.");
+        setToast("Could not reach the laptop.");
       }
     },
     [mode, phone, hostOn, token, logout],
@@ -351,9 +351,9 @@ export const RemoteControl: React.FC = () => {
   const live = snap?.live;
   const status =
     conn !== "online"
-      ? { dot: "bg-warn", text: conn === "connecting" ? "Kumokonekta…" : "Reconnecting…" }
+      ? { dot: "bg-warn", text: conn === "connecting" ? "Connecting…" : "Reconnecting…" }
       : !hostOn
-        ? { dot: "bg-warn", text: "Buksan ang Simulator sa laptop" }
+        ? { dot: "bg-warn", text: "Open the Simulator on the laptop" }
         : { dot: "bg-ok", text: "Connected" };
   const disabled = conn !== "online" || !hostOn || !snap;
   const liveOnAir = !!live && live.isLive && !live.isBlackout;
@@ -389,7 +389,7 @@ export const RemoteControl: React.FC = () => {
 
       <main className="min-h-0 flex-1 overflow-y-auto">
         {!snap ? (
-          <p className="p-6 text-center text-sm text-fg-muted">{hostOn ? "Hinihintay ang screen mula sa laptop…" : "Buksan ang Simulator tab sa laptop. (Kailangan ng Basic o Pro plan ang phone remote.)"}</p>
+          <p className="p-6 text-center text-sm text-fg-muted">{hostOn ? "Waiting for the laptop's screen…" : "Open the Simulator tab on the laptop. (The phone remote needs a Basic or Pro plan.)"}</p>
         ) : tab === "live" ? (
           <LiveTab snap={snap} cmd={cmd} disabled={disabled} />
         ) : tab === "schedule" ? (
@@ -422,7 +422,7 @@ export const RemoteControl: React.FC = () => {
           onOpenOnLaptop={(k) => {
             setSheet(null);
             cmd({ type: "open-output", kind: k });
-            setToast(k === "main" ? "Binubuksan sa laptop: Projector" : "Binubuksan sa laptop: Stage monitor");
+            setToast(k === "main" ? "Opening on the laptop: Projector" : "Opening on the laptop: Stage monitor");
           }}
           onBackground={() => setSheet("bg")}
           onDisconnect={() => {

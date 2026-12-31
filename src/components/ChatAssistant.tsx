@@ -243,7 +243,7 @@ export const ChatAssistant: React.FC<ChatAssistantProps> = ({
           </button>
           <button
             onClick={handleResetChat}
-            title="Clear Chat History (naka-save ang chat sa browser na ito)"
+            title="Clear chat history (the chat is saved in this browser)"
             className="tap-target text-fg-muted hover:text-fg px-2 py-1.5 rounded-lg hover:bg-surface-3 transition-colors flex items-center gap-1 text-xs font-medium"
           >
             <RotateCcw className="w-3.5 h-3.5" />

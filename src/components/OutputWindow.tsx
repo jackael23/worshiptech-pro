@@ -116,7 +116,7 @@ export const OutputWindow: React.FC = () => {
           <LiveMainScreen liveState={state} textScale={LIVE_TEXT_SCALE} />
         ) : (
           <div className="grid aspect-video w-full place-items-center bg-black text-sm text-zinc-500">
-            Naghihintay sa WorshipTech-Pro… Buksan ang Simulator sa kabilang window.
+            Waiting for WorshipTech-Pro… Open the Simulator in the other window.
           </div>
         )}
       </div>
@@ -126,7 +126,7 @@ export const OutputWindow: React.FC = () => {
         <div className="pointer-events-none fixed inset-x-0 bottom-6 flex justify-center" data-testid="fullscreen-hint">
           <span className="inline-flex items-center gap-2 rounded-full bg-zinc-900/90 px-4 py-2 text-sm font-medium text-white ring-1 ring-white/15">
             <Maximize className="h-4 w-4" />
-            I-click o pindutin ang <kbd className="rounded border border-white/30 bg-white/10 px-1.5 font-mono text-xs">Enter</kbd> para fullscreen
+            Click or press <kbd className="rounded border border-white/30 bg-white/10 px-1.5 font-mono text-xs">Enter</kbd> for fullscreen
           </span>
         </div>
       )}
@@ -139,7 +139,7 @@ export const OutputWindow: React.FC = () => {
       >
         <span className="inline-flex items-center gap-1.5">
           <span className={`h-2 w-2 rounded-full ${state ? "bg-emerald-500" : "bg-zinc-500"}`} />
-          {state ? "Output · naka-sync" : "Hindi pa konektado"}
+          {state ? "Output · in sync" : "Not connected yet"}
         </span>
         <button
           onClick={(e) => {
@@ -147,7 +147,7 @@ export const OutputWindow: React.FC = () => {
             toggleFullscreen();
           }}
           className="inline-flex items-center gap-1 rounded-md px-2 py-1 font-medium hover:bg-white/10"
-          title="Fullscreen (o i-click ang screen / Enter). Esc = lumabas"
+          title="Fullscreen (or click the screen / Enter). Esc = exit"
         >
           {isFullscreen ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}
           {isFullscreen ? "Exit" : "Fullscreen"}

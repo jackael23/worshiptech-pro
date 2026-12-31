@@ -170,21 +170,21 @@ export const MIN_PASSWORD = 8;
 
 /** Tagalog message for a Firebase Auth error code (null = not an auth error we know). */
 export function describeAuthError(code: string): string | null {
-  if (code === "auth/network-request-failed") return "Walang internet. Subukan ulit.";
-  if (code === "auth/popup-blocked") return "Na-block ng browser ang login window. Payagan ang popup at subukan ulit.";
-  if (code === "auth/popup-closed-by-user" || code === "auth/cancelled-popup-request") return "Isinara ang login window.";
-  if (code === "auth/internal-error") return "Hindi mabuksan ang Google login. Tingnan ang internet, o kung may extension na nagba-block nito.";
-  if (code === "auth/unauthorized-domain") return "Hindi pa pinapayagan ang address na ito sa Firebase (Authentication → Settings → Authorized domains).";
-  if (code === "auth/operation-not-allowed") return "Hindi pa naka-on ang paraan ng pag-sign in na ito sa Firebase (Authentication → Sign-in method).";
+  if (code === "auth/network-request-failed") return "No internet. Please try again.";
+  if (code === "auth/popup-blocked") return "The browser blocked the login window. Allow pop-ups and try again.";
+  if (code === "auth/popup-closed-by-user" || code === "auth/cancelled-popup-request") return "The login window was closed.";
+  if (code === "auth/internal-error") return "Could not open the Google login. Check your internet, or whether an extension is blocking it.";
+  if (code === "auth/unauthorized-domain") return "This address is not allowed in Firebase yet (Authentication → Settings → Authorized domains).";
+  if (code === "auth/operation-not-allowed") return "This sign-in method is not turned on in Firebase yet (Authentication → Sign-in method).";
   // 2026-11-22 (Mira): email + password
-  if (code === "auth/invalid-email" || code === "auth/missing-email") return "Mali ang email. Ilagay ang buong email address.";
-  if (code === "auth/missing-password") return "Ilagay ang password.";
-  if (code === "auth/weak-password" || code === "auth/password-does-not-meet-requirements") return `Masyadong mahina ang password. Gumamit ng hindi bababa sa ${MIN_PASSWORD} character.`;
-  if (code === "auth/email-already-in-use") return "May account na ang email na ito. Mag-login na lang, o kung Google ang ginamit mo dati, pindutin ang \"Mag-sign in gamit ang Google\".";
+  if (code === "auth/invalid-email" || code === "auth/missing-email") return "The email is not valid. Enter the full email address.";
+  if (code === "auth/missing-password") return "Enter the password.";
+  if (code === "auth/weak-password" || code === "auth/password-does-not-meet-requirements") return `The password is too weak. Use at least ${MIN_PASSWORD} characters.`;
+  if (code === "auth/email-already-in-use") return "This email already has an account. Just log in, or if you used Google before, press \"Sign in with Google\".";
   if (code === "auth/invalid-credential" || code === "auth/invalid-login-credentials" || code === "auth/wrong-password" || code === "auth/user-not-found")
-    return "Mali ang email o password. Kung Google ang ginamit mo sa pag-sign up, pindutin ang \"Mag-sign in gamit ang Google\".";
-  if (code === "auth/account-exists-with-different-credential") return "May account na ang email na ito na gumagamit ng password. Mag-login gamit ang email at password.";
-  if (code === "auth/too-many-requests") return "Masyadong maraming subok. Maghintay ng ilang minuto bago subukan ulit.";
-  if (code === "auth/user-disabled") return "Naka-disable ang account na ito.";
+    return "Wrong email or password. If you signed up with Google, press \"Sign in with Google\".";
+  if (code === "auth/account-exists-with-different-credential") return "This email already has an account with a password. Log in with the email and password.";
+  if (code === "auth/too-many-requests") return "Too many tries. Wait a few minutes, then try again.";
+  if (code === "auth/user-disabled") return "This account is disabled.";
   return null;
 }

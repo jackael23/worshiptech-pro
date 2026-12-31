@@ -42,9 +42,9 @@ function sendFile(token: string, blob: Blob, type: string, name: string, onPct: 
         /* not JSON */
       }
       if (x.status === 202 && j.id) resolve(j.id);
-      else reject(new Error(j.error || (x.status === 401 ? "Mag-login ulit (PIN)." : "Hindi natuloy ang upload. Subukan ulit.")));
+      else reject(new Error(j.error || (x.status === 401 ? "Please log in again (PIN)." : "The upload did not finish. Please try again.")));
     };
-    x.onerror = () => reject(new Error("Naputol ang koneksyon sa laptop. Subukan ulit."));
+    x.onerror = () => reject(new Error("The connection to the laptop was lost. Please try again."));
     x.send(blob);
   });
 }
@@ -115,29 +115,29 @@ export const BackgroundSheet: React.FC<{
       let type = file.type.toLowerCase();
       if (video) {
         if (!type) type = /\.webm$/i.test(file.name) ? "video/webm" : /\.mp4$/i.test(file.name) ? "video/mp4" : "";
-        if (!VIDEO_TYPES.includes(type)) throw new Error("MP4 o WebM lang ang puwedeng video (hindi puwede ang .MOV ng iPhone).");
-        if (file.size > VIDEO_MAX) throw new Error("Sobrang laki ng video (max 200 MB).");
+        if (!VIDEO_TYPES.includes(type)) throw new Error("Only MP4 or WebM videos are allowed (iPhone .MOV files do not work).");
+        if (file.size > VIDEO_MAX) throw new Error("The video is too big (max 200 MB).");
       } else {
-        if (!IMAGE_TYPES.includes(type)) throw new Error("JPG, PNG o WebP lang ang puwedeng larawan.");
+        if (!IMAGE_TYPES.includes(type)) throw new Error("Only JPG, PNG, or WebP pictures are allowed.");
         setUp({ step: "prep" });
         // smaller before sending (projector size) — quicker on the church WiFi
         ({ blob, type } = await shrinkImage(file, type));
-        if (blob.size > IMAGE_MAX) throw new Error("Sobrang laki ng larawan (max 25 MB).");
+        if (blob.size > IMAGE_MAX) throw new Error("The picture is too big (max 25 MB).");
       }
       setUp({ step: "sending", pct: 0 });
       const id = await sendFile(token, blob, type, file.name.replace(/\.[^.]+$/, ""), (pct) => setUp({ step: "sending", pct }));
       setUp((s) => (s.step === "sending" ? { step: "saving", id } : s));
     } catch (e) {
-      setUp({ step: "error", text: e instanceof Error ? e.message : "Hindi natuloy ang upload." });
+      setUp({ step: "error", text: e instanceof Error ? e.message : "The upload did not finish." });
     }
   };
   useEffect(() => {
     if (!uploadDone || up.step !== "saving" || uploadDone.id !== up.id) return;
-    if (!uploadDone.mediaId) return setUp({ step: "error", text: uploadDone.error || "Hindi na-save sa laptop." });
+    if (!uploadDone.mediaId) return setUp({ step: "error", text: uploadDone.error || "Not saved on the laptop." });
     const to = applyTo.current;
     if (to?.all) cmd({ type: "set-bg", scope: "all", bgId: uploadDone.mediaId });
     else if (to?.itemId) cmd({ type: "set-bg", scope: "item", itemId: to.itemId, bgId: uploadDone.mediaId });
-    setUp({ step: "done", text: to ? "Na-upload at ginamit na." : "Na-upload! Nasa Media na ng laptop." });
+    setUp({ step: "done", text: to ? "Uploaded and now in use." : "Uploaded! It is now in the laptop's Media." });
     // `up` too: a small picture can be saved before this phone hears the 202
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [uploadDone, up]);
@@ -146,30 +146,30 @@ export const BackgroundSheet: React.FC<{
   const builtIn = backgrounds?.filter((b) => b.kind === "built-in") ?? [];
 
   return (
-    <div className="fixed inset-0 z-40 flex flex-col bg-canvas text-fg" role="dialog" aria-modal="true" aria-label="Background ng lyrics" data-testid="remote-bg-sheet">
+    <div className="fixed inset-0 z-40 flex flex-col bg-canvas text-fg" role="dialog" aria-modal="true" aria-label="Lyrics background" data-testid="remote-bg-sheet">
       <header className="flex shrink-0 items-center gap-2 px-5 pb-2 pt-[max(1.25rem,env(safe-area-inset-top))]">
-        <h1 className="min-w-0 flex-1 truncate font-display text-[22px] font-medium leading-tight tracking-tight">Background ng lyrics</h1>
-        <button onClick={onClose} className="btn btn-ghost btn-icon touch-44 -mr-2 shrink-0" aria-label="Isara" data-testid="remote-bg-close">
+        <h1 className="min-w-0 flex-1 truncate font-display text-[22px] font-medium leading-tight tracking-tight">Lyrics background</h1>
+        <button onClick={onClose} className="btn btn-ghost btn-icon touch-44 -mr-2 shrink-0" aria-label="Close" data-testid="remote-bg-close">
           <X className="h-5 w-5" />
         </button>
       </header>
       <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
-        <div className="seg grid grid-cols-2" role="group" aria-label="Para saan ang background">
+        <div className="seg grid grid-cols-2" role="group" aria-label="Use the background for">
           <button onClick={() => setScope("item")} aria-pressed={!all} className="seg-item min-h-11" data-testid="remote-bg-scope-item">
-            Isang kanta / item
+            One song / item
           </button>
           <button onClick={() => setScope("all")} aria-pressed={all} className="seg-item min-h-11" data-testid="remote-bg-scope-all">
-            Buong schedule
+            Whole schedule
           </button>
         </div>
 
         {all ? (
-          <p className="text-xs text-fg-muted">Lahat ng {items.length} item sa schedule, pati ang mga idadagdag pa. Ang PowerPoint slides na may sariling larawan ay hindi nagbabago.</p>
+          <p className="text-xs text-fg-muted">All {items.length} items in the schedule, and any added later. PowerPoint slides with their own picture do not change.</p>
         ) : items.length === 0 ? (
-          <p className="notice-info text-sm">Walang laman ang schedule.</p>
+          <p className="notice-info text-sm">The schedule is empty.</p>
         ) : (
           <label className="block text-xs text-fg-muted">
-            Para sa
+            For
             <select value={target?.id ?? ""} onChange={(e) => setPicked(e.target.value)} className="input mt-1 h-12 w-full text-base" data-testid="remote-bg-item">
               {items.map((i, n) => (
                 <option key={i.id} value={i.id}>
@@ -181,7 +181,7 @@ export const BackgroundSheet: React.FC<{
           </label>
         )}
 
-        {disabled && <p className="notice-warn text-sm">Hindi konektado sa laptop.</p>}
+        {disabled && <p className="notice-warn text-sm">Not connected to the laptop.</p>}
 
         {/* 2026-12-08 (Mira): upload from this phone (goes to the laptop's Media, like the Media tab's upload) */}
         <div className="rounded-lg border border-line bg-surface-2 p-3" data-testid="remote-upload">
@@ -199,41 +199,41 @@ export const BackgroundSheet: React.FC<{
           />
           <button onClick={() => fileRef.current?.click()} disabled={disabled || busy} className="btn btn-primary h-12 w-full rounded-xl text-sm" data-testid="remote-upload-pick">
             <Upload className="h-4 w-4" />
-            Mag-upload mula sa phone
+            Upload from this phone
           </button>
           <label className="mt-2 flex items-center gap-2 text-xs text-fg-muted">
             <input type="checkbox" checked={useNow} onChange={(e) => setUseNow(e.target.checked)} disabled={busy} className="h-4 w-4" data-testid="remote-upload-use" />
-            Gamitin agad sa {all ? "buong schedule" : target ? `"${target.title}"` : "napiling item"}
+            Use it right away for {all ? "whole schedule" : target ? `"${target.title}"` : "the selected item"}
           </label>
-          {up.step === "idle" && <p className="mt-1 text-[11px] text-fg-subtle">Larawan (JPG / PNG / WebP) o video (MP4 / WebM, max 200 MB). Mabagal ang malaking video sa mahinang WiFi.</p>}
-          {up.step === "prep" && <p className="mt-2 text-xs text-fg-muted" role="status">Inihahanda ang larawan…</p>}
+          {up.step === "idle" && <p className="mt-1 text-[11px] text-fg-subtle">Picture (JPG / PNG / WebP) or video (MP4 / WebM, max 200 MB). Large videos are slow on weak WiFi.</p>}
+          {up.step === "prep" && <p className="mt-2 text-xs text-fg-muted" role="status">Preparing the picture…</p>}
           {up.step === "sending" && (
-            <div className="mt-2" role="status" aria-label={`Ina-upload ${up.pct}%`}>
+            <div className="mt-2" role="status" aria-label={`Uploading ${up.pct}%`}>
               <div className="h-2 overflow-hidden rounded-full bg-surface-3">
                 <div className="h-full bg-accent transition-[width]" style={{ width: `${up.pct}%` }} />
               </div>
-              <p className="mt-1 text-xs text-fg-muted">Ina-upload… {up.pct}% · huwag munang isara ito</p>
+              <p className="mt-1 text-xs text-fg-muted">Uploading… {up.pct}% · keep this open</p>
             </div>
           )}
-          {up.step === "saving" && <p className="mt-2 text-xs text-fg-muted" role="status">Sine-save sa laptop…</p>}
+          {up.step === "saving" && <p className="mt-2 text-xs text-fg-muted" role="status">Saving on the laptop…</p>}
           {up.step === "done" && <p className="notice-info mt-2 text-sm" role="status" data-testid="remote-upload-ok">{up.text}</p>}
           {up.step === "error" && <p className="notice-warn mt-2 text-sm" role="alert" data-testid="remote-upload-error">{up.text}</p>}
         </div>
 
         {!backgrounds ? (
-          <p className="notice-info text-sm">Hinihintay ang listahan ng background mula sa laptop. Kung matagal, i-reload ang app sa laptop.</p>
+          <p className="notice-info text-sm">Waiting for the list of backgrounds from the laptop. If it takes long, reload the app on the laptop.</p>
         ) : (
           <>
             {uploads.length > 0 && (
               <div>
-                <div className="eyebrow mb-1.5">Mga upload sa laptop</div>
+                <div className="eyebrow mb-1.5">Uploads on the laptop</div>
                 <div className="grid grid-cols-3 gap-2" data-testid="remote-bg-uploads">
                   {uploads.map(tile)}
                 </div>
               </div>
             )}
             <div>
-              <div className="eyebrow mb-1.5">Kasama sa app</div>
+              <div className="eyebrow mb-1.5">Built-in</div>
               <div className="grid grid-cols-3 gap-2" data-testid="remote-bg-builtin">
                 {builtIn.map(tile)}
               </div>
@@ -243,7 +243,7 @@ export const BackgroundSheet: React.FC<{
 
         <button onClick={() => pick(null)} disabled={!canPick} className="btn btn-secondary h-12 w-full rounded-xl text-sm" data-testid="remote-bg-remove">
           <X className="h-4 w-4" />
-          Alisin ang background{all ? " ng lahat" : ""}
+          Remove background{all ? " from all" : ""}
         </button>
       </div>
     </div>

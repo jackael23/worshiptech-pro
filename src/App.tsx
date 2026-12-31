@@ -23,13 +23,13 @@ const ShortcutsPanel = lazy(() => import("./components/ShortcutsPanel").then((m)
 const BUILD_LABEL = buildLabel();
 
 function TabLoading() {
-  return <div className="m-auto p-8 text-sm text-fg-muted">Naglo-load…</div>;
+  return <div className="m-auto p-8 text-sm text-fg-muted">Loading…</div>;
 }
 
 
 export default function App() {
   const [version, setVersion] = useState<EasyWorshipVersion>("EasyWorship 7");
-  const [language, setLanguage] = useState<SupportedLanguage>("Tagalog");
+  const [language, setLanguage] = useState<SupportedLanguage>("English");
   // 2026-10-29 (Jarvis): Simulator opens first (sabi ni Jack); Chat is one click away.
   const [activeTab, setActiveTab] = useState<AppTab>("simulator");
   // 2026-10-28 (Jarvis): theme saved in this browser; index.html applies it before first paint.

@@ -80,13 +80,13 @@ export class CloudRemoteError extends Error {
  * laptop tab. Needs a Firebase login (the same account whose plan unlocked the remote).
  */
 export async function startCloudHost(opts: { code?: string | null; tabId: string; events: CloudHostEvents }): Promise<CloudHost> {
-  if (!cloudRemoteAvailable()) throw new CloudRemoteError("config", "Walang Realtime Database URL sa build na ito.");
+  if (!cloudRemoteAvailable()) throw new CloudRemoteError("config", "This build has no Realtime Database URL.");
   const fb = await loadFirebase().catch(() => {
-    throw new CloudRemoteError("offline", "Hindi ma-load ang Firebase. May internet ba?");
+    throw new CloudRemoteError("offline", "Could not load Firebase. Is there internet?");
   });
   await fb.auth.authStateReady();
   const user = fb.auth.currentUser;
-  if (!user) throw new CloudRemoteError("login", "Mag-login muna sa account (Google o email) para sa online remote.");
+  if (!user) throw new CloudRemoteError("login", "Log in to your account first (Google or email) to use the online remote.");
   const uid = user.uid;
   const dbm: DbMod = await import("firebase/database");
   const db = openDb(dbm, fb.app);
@@ -118,10 +118,10 @@ export async function startCloudHost(opts: { code?: string | null; tabId: string
       code = c;
       expiresAt = exp;
     } catch (e) {
-      if (!isDenied(e)) throw new CloudRemoteError("offline", "Hindi makakonekta sa Firebase. May internet ba?");
+      if (!isDenied(e)) throw new CloudRemoteError("offline", "Could not connect to Firebase. Is there internet?");
     }
   }
-  if (!code) throw new CloudRemoteError("denied", "Hindi makagawa ng online session. I-check ang database rules (na-deploy na ba?).");
+  if (!code) throw new CloudRemoteError("denied", "Could not create an online session. Check the database rules (are they deployed?).");
 
   const base = `remote/${code}`;
   const unsubs: Unsubscribe[] = [];
@@ -303,21 +303,21 @@ function phoneDatabase() {
 
 /** Tries the code: null = joined, otherwise the message to show. */
 export async function joinCloudCode(code: string): Promise<string | null> {
-  if (!isValidCode(code)) return "8 character ang code (hal. K7QM-2XPA).";
+  if (!isValidCode(code)) return "The code has 8 characters (e.g. K7QM-2XPA).";
   let p;
   try {
     p = await phoneDatabase();
   } catch (e) {
     return /admin-restricted|operation-not-allowed/i.test(String((e as { code?: string })?.code || e))
-      ? "Hindi pa naka-on ang online remote sa Firebase (Anonymous login)."
-      : "Hindi makakonekta. May internet ba ang phone?";
+      ? "The online remote is not turned on in Firebase yet (Anonymous login)."
+      : "Could not connect. Does the phone have internet?";
   }
   const { db, uid, dbm } = p;
   try {
     await dbm.set(dbm.ref(db, `remote/${code}/phones/${uid}`), { online: true, joinedAt: dbm.serverTimestamp() });
     return null;
   } catch (e) {
-    return isDenied(e) ? "Maling code, o tapos na ang session. Tingnan ulit ang code sa laptop." : "Hindi makakonekta. May internet ba ang phone?";
+    return isDenied(e) ? "Wrong code, or the session has ended. Check the code on the laptop again." : "Could not connect. Does the phone have internet?";
   }
 }
 

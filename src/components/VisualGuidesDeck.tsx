@@ -225,7 +225,7 @@ export const VisualGuidesDeck: React.FC<VisualGuidesDeckProps> = ({
                   <p className="text-base font-semibold text-fg mb-2">
                     {language === "Tagalog" ? step.descriptionTl : step.description}
                   </p>
-                  {language !== "Tagalog" && (
+                  {language === "Taglish" && (
                     <p className="text-xs text-fg-muted italic">
                       Filipino summary: {step.descriptionTl}
                     </p>

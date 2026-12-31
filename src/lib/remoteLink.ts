@@ -191,15 +191,15 @@ async function saveUpload(u: { id: string; name?: unknown; mime?: unknown }, onU
   const id = encodeURIComponent(u.id);
   let result: { mediaId?: string; error?: string };
   try {
-    if (!onUpload) throw new Error("Hindi pa handa ang laptop. Subukan ulit.");
+    if (!onUpload) throw new Error("The laptop is not ready yet. Please try again.");
     const r = await fetch(`/api/remote/upload/${id}`, { cache: "no-store" });
-    if (!r.ok) throw new Error("Hindi makuha ng laptop ang file. Subukan ulit.");
+    if (!r.ok) throw new Error("The laptop could not get the file. Please try again.");
     const blob = await r.blob();
     const name = typeof u.name === "string" && u.name ? u.name : "Upload";
     const file = new File([blob], name, { type: typeof u.mime === "string" ? u.mime : blob.type });
     result = { mediaId: await onUpload(file) };
   } catch (e) {
-    result = { error: e instanceof Error && e.message ? e.message : "Hindi na-save sa laptop." };
+    result = { error: e instanceof Error && e.message ? e.message : "Not saved on the laptop." };
   }
   await fetch(`/api/remote/upload/${id}/done`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(result) }).catch(() => {});
 }
@@ -463,7 +463,7 @@ export function useRemoteHost(
       })
       .catch((e: unknown) => {
         if (stopped) return;
-        setCloudError(e instanceof CloudRemoteError ? e.message : "Hindi ma-on ang online remote. Subukan ulit.");
+        setCloudError(e instanceof CloudRemoteError ? e.message : "Could not turn on the online remote. Please try again.");
         setCloudWanted(false);
         setAvailability("cloud-off");
       });
@@ -565,7 +565,7 @@ export function useRemoteHost(
   }, [mode]);
 
   const startCloud = useCallback(() => {
-    if (!uid) return setCloudError("Mag-login muna sa account (Google o email) para sa online remote.");
+    if (!uid) return setCloudError("Log in to your account first (Google or email) to use the online remote.");
     setCloudError("");
     writeCloud(uid, { on: true, code: readCloud(uid).code });
     setCloudWanted(true);

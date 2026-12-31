@@ -127,12 +127,12 @@ const userEmail = (): string | null => (user ? cleanEmail(user.email) : null);
 
 const describeError = (e: unknown): string => {
   const code = (e as { code?: string })?.code || "";
-  if (code === "permission-denied") return "Walang access. Kasali ka pa ba sa team? Itanong sa may-ari ng team.";
-  if (code === "unavailable" || code === "auth/network-request-failed") return "Walang internet. Susubok ulit.";
-  if (code === "resource-exhausted") return "Naabot ang libreng quota ng Firebase ngayong araw. Susubok ulit mamaya.";
+  if (code === "permission-denied") return "No access. Are you still in the team? Ask the team owner.";
+  if (code === "unavailable" || code === "auth/network-request-failed") return "No internet. Will try again.";
+  if (code === "resource-exhausted") return "Today's free Firebase quota is used up. Will try again later.";
   const authMsg = describeAuthError(code);
   if (authMsg) return authMsg;
-  return code ? `Error: ${code}` : "May error. Subukan ulit.";
+  return code ? `Error: ${code}` : "Something went wrong. Please try again.";
 };
 
 // ---------------------------------------------------------------- login + teams
@@ -154,7 +154,7 @@ export async function loginGoogle(): Promise<{ ok: boolean; error?: string }> {
   try {
     await ensureAuth();
     await googleSignIn();
-    if (!user) return { ok: false, error: "Hindi verified ang email ng account na ito." };
+    if (!user) return { ok: false, error: "This account's email is not verified." };
     return { ok: true }; // teams + (if it was on) the sync follow from the login itself, see ensureAuth
   } catch (e) {
     return { ok: false, error: describeError(e) };
@@ -190,8 +190,8 @@ export const ownsATeam = (): boolean => !!user && status.teams.some((t) => t.id 
 export async function createTeam(nameInput: string): Promise<{ ok: boolean; error?: string }> {
   const email = userEmail();
   const name = cleanTeamName(nameInput);
-  if (!user || !email) return { ok: false, error: "Mag-login muna gamit ang Google." };
-  if (!name) return { ok: false, error: "Ilagay ang pangalan ng team." };
+  if (!user || !email) return { ok: false, error: "Please log in with Google first." };
+  if (!name) return { ok: false, error: "Enter the team name." };
   try {
     const { db, fs } = await loadFirebase();
     await fs.setDoc(fs.doc(db, "teams", user.uid), { name, ownerUid: user.uid, ownerEmail: email, memberEmails: [email], createdAt: new Date().toISOString() });
@@ -205,7 +205,7 @@ export async function createTeam(nameInput: string): Promise<{ ok: boolean; erro
 
 /** Owner only: saves the member list (Gmail addresses). The owner always stays in it. */
 export async function saveMembers(team: TeamInfo, emails: string[]): Promise<{ ok: boolean; error?: string }> {
-  if (!isTeamOwner(team)) return { ok: false, error: "Ang may-ari lang ng team ang makakapagbago ng members." };
+  if (!isTeamOwner(team)) return { ok: false, error: "Only the team owner can change the members." };
   const members = cleanMembers(team.ownerEmail, emails);
   try {
     const { db, fs } = await loadFirebase();
@@ -256,7 +256,7 @@ export function autoStartTeamSync(): Promise<void> {
 // Adding members to it later turns it into a shared team. Turning sync off by hand (autoOff) stops this.
 
 const personalTeamName = (u: User): string =>
-  cleanTeamName(u.displayName) || cleanTeamName((u.email || "").split("@")[0]) || "Mga kanta ko";
+  cleanTeamName(u.displayName) || cleanTeamName((u.email || "").split("@")[0]) || "My songs";
 
 let autoBusy = false;
 async function autoPersonalSync(): Promise<void> {
@@ -367,7 +367,7 @@ async function startBridge(teamId: string, teamName: string): Promise<void> {
   const blocked = new Set<string>(); // new songs not uploaded because the team is full (they stay in this browser)
   const limitMsg = () =>
     blocked.size > 0
-      ? `Naabot ang limit ng kanta sa sync (${TEAM_LIMITS.MAX_SONGS.toLocaleString()}). ${blocked.size} bagong kanta ang hindi na-upload; nasa browser na ito pa rin. Magbura ng lumang kanta para magkaroon ng puwang.`
+      ? `The sync song limit was reached (${TEAM_LIMITS.MAX_SONGS.toLocaleString()}). ${blocked.size} new song(s) were not uploaded; they are still in this browser. Delete old songs to make room.`
       : undefined;
 
   const me: Bridge = {

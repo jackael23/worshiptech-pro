@@ -47,17 +47,17 @@ export const ChordsTab: React.FC<{ snap: RemoteSnapshot }> = ({ snap }) => {
         <button onClick={() => set({ transpose: Math.max(-11, p.transpose - 1) })} className="touch-44 grid place-items-center rounded-md hover:bg-white/10" aria-label="Transpose down" data-testid="remote-transpose-down">
           <Minus className="h-4 w-4" />
         </button>
-        <button onClick={() => set({ transpose: 0 })} className="min-w-9 rounded-md px-1 py-2 font-mono tabular-nums hover:bg-white/10" title="Balik sa orihinal">
+        <button onClick={() => set({ transpose: 0 })} className="min-w-9 rounded-md px-1 py-2 font-mono tabular-nums hover:bg-white/10" title="Back to original">
           {p.transpose > 0 ? `+${p.transpose}` : p.transpose}
         </button>
         <button onClick={() => set({ transpose: Math.min(11, p.transpose + 1) })} className="touch-44 grid place-items-center rounded-md hover:bg-white/10" aria-label="Transpose up" data-testid="remote-transpose-up">
           <Plus className="h-4 w-4" />
         </button>
         <span className="mx-1 h-5 w-px bg-white/15" />
-        <button onClick={() => set({ size: Math.max(0.7, +(p.size - 0.1).toFixed(2)) })} className="touch-44 rounded-md px-2 hover:bg-white/10" aria-label="Mas maliit na text">
+        <button onClick={() => set({ size: Math.max(0.7, +(p.size - 0.1).toFixed(2)) })} className="touch-44 rounded-md px-2 hover:bg-white/10" aria-label="Smaller text">
           A−
         </button>
-        <button onClick={() => set({ size: Math.min(2, +(p.size + 0.1).toFixed(2)) })} className="touch-44 rounded-md px-2 text-sm hover:bg-white/10" aria-label="Mas malaking text">
+        <button onClick={() => set({ size: Math.min(2, +(p.size + 0.1).toFixed(2)) })} className="touch-44 rounded-md px-2 text-sm hover:bg-white/10" aria-label="Bigger text">
           A+
         </button>
         <button
@@ -87,11 +87,11 @@ export const ChordsTab: React.FC<{ snap: RemoteSnapshot }> = ({ snap }) => {
       {/* current slide */}
       <div className="px-3 py-3" style={{ fontSize: `${1.6 * p.size}rem` }}>
         {!onAir ? (
-          <p className="text-[0.6em] text-zinc-500">Walang naka-live.</p>
+          <p className="text-[0.6em] text-zinc-500">Nothing is live.</p>
         ) : live.currentSlideText ? (
           <ChordSheet text={live.currentSlideText} chords={live.currentSlideChords} transpose={p.transpose} songKey={live.songKey} showChords={p.chords} className="font-semibold" />
         ) : (
-          <p className="text-[0.6em] text-zinc-400">(larawan sa projector)</p>
+          <p className="text-[0.6em] text-zinc-400">(picture on the projector)</p>
         )}
       </div>
 
@@ -101,7 +101,7 @@ export const ChordsTab: React.FC<{ snap: RemoteSnapshot }> = ({ snap }) => {
         {onAir && next ? (
           <ChordSheet text={next.text} chords={next.chords} transpose={p.transpose} songKey={live.songKey} showChords={p.chords} className="text-yellow-200" />
         ) : (
-          <span className="text-sm text-zinc-500">{onAir ? "(dulo ng item)" : "—"}</span>
+          <span className="text-sm text-zinc-500">{onAir ? "(end of item)" : "—"}</span>
         )}
       </div>
     </div>

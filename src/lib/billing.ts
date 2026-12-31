@@ -80,12 +80,12 @@ export async function startCheckout(plan: string, period: "month" | "year"): Pro
   try {
     const res = await fetch("/api/billing/checkout", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ plan, period }) });
     const j = (await res.json().catch(() => null)) as { url?: unknown; error?: unknown } | null;
-    if (!res.ok || typeof j?.url !== "string" || !/^https?:\/\//.test(j.url)) return fail(typeof j?.error === "string" ? j.error : "Hindi mabuksan ang bayaran ngayon.");
+    if (!res.ok || typeof j?.url !== "string" || !/^https?:\/\//.test(j.url)) return fail(typeof j?.error === "string" ? j.error : "Could not open the payment page right now.");
     if (tab) tab.location.href = j.url;
     else window.location.href = j.url; // new tab blocked: go there in this one
     return { ok: true };
   } catch {
-    return fail("Hindi maabot ang server ng app.");
+    return fail("Could not reach the app's server.");
   }
 }
 

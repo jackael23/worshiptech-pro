@@ -58,18 +58,18 @@ export function registerAuthRoutes(app: Express) {
   });
 
   app.post("/api/auth/signup", async (req, res) => {
-    if (!publicSignup && !isLocal(req)) return res.status(403).json({ error: "Sa laptop na may app lang puwedeng gumawa ng account." });
-    if (!canSignup) return res.status(503).json({ error: "Hindi pa naka-setup ang paggawa ng account sa server na ito." });
-    if (tooMany(req.ip || "unknown")) return res.status(429).json({ error: "Sobrang daming subok. Subukan ulit mamaya." });
+    if (!publicSignup && !isLocal(req)) return res.status(403).json({ error: "Accounts can only be created from a laptop running the app." });
+    if (!canSignup) return res.status(503).json({ error: "Creating accounts is not set up on this server yet." });
+    if (tooMany(req.ip || "unknown")) return res.status(429).json({ error: "Too many tries. Please try again later." });
 
     const body = (req.body ?? {}) as Record<string, unknown>;
     const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
     const church = typeof body.church === "string" ? body.church.trim().replace(/\s+/g, " ") : "";
     const password = typeof body.password === "string" ? body.password : "";
-    if (email.length > EMAIL_MAX || !EMAIL_RE.test(email)) return res.status(400).json({ error: "Mali ang email." });
-    if (church.length < 2 || church.length > CHURCH_MAX) return res.status(400).json({ error: `Ilagay ang pangalan ng simbahan (2–${CHURCH_MAX} characters).` });
+    if (email.length > EMAIL_MAX || !EMAIL_RE.test(email)) return res.status(400).json({ error: "The email is not valid." });
+    if (church.length < 2 || church.length > CHURCH_MAX) return res.status(400).json({ error: `Enter the church name (2–${CHURCH_MAX} characters).` });
     if (password.length < PASSWORD_MIN || password.length > PASSWORD_MAX) {
-      return res.status(400).json({ error: `Dapat ${PASSWORD_MIN}–${PASSWORD_MAX} characters ang password.` });
+      return res.status(400).json({ error: `The password must have ${PASSWORD_MIN}–${PASSWORD_MAX} characters.` });
     }
 
     try {
@@ -79,13 +79,13 @@ export function registerAuthRoutes(app: Express) {
         body: JSON.stringify({ name: email, type: "user", roles: [], password, church, createdAt: new Date().toISOString() }),
       });
       if (r.status === 201 || r.status === 202) return res.status(201).json({ ok: true });
-      if (r.status === 409) return res.status(409).json({ error: "May account na sa email na ito. Mag-login na lang." });
+      if (r.status === 409) return res.status(409).json({ error: "This email already has an account. Just log in." });
       // The reason stays in the server log (it can name the admin user); never log the body we sent.
       console.error(`[auth] signup: CouchDB answered HTTP ${r.status}${r.status === 401 ? " — check COUCHDB_ADMIN_USER / COUCHDB_ADMIN_PASSWORD" : ""}`);
-      return res.status(502).json({ error: "Hindi nagawa ang account. Subukan ulit mamaya." });
+      return res.status(502).json({ error: "The account was not created. Please try again later." });
     } catch (err) {
       console.error("[auth] signup: CouchDB not reachable:", (err as Error)?.message);
-      return res.status(502).json({ error: "Hindi maabot ang account server. Subukan ulit mamaya." });
+      return res.status(502).json({ error: "Could not reach the account server. Please try again later." });
     }
   });
 }

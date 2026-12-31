@@ -44,7 +44,7 @@ export const MenuSheet: React.FC<{
     <div className="space-y-4 rounded-t-2xl border-t border-line bg-surface px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-4" onClick={(e) => e.stopPropagation()}>
       {/* 2026-11-22 (Mira): open the windows on the LAPTOP's projector / musicians' TV (Jack) */}
       <div>
-        <div className="eyebrow mb-1.5">Buksan sa laptop</div>
+        <div className="eyebrow mb-1.5">Open on the laptop</div>
         <div className="grid grid-cols-2 gap-2">
           <button onClick={() => onOpenOnLaptop("main")} disabled={!laptopOn} className="btn btn-primary h-14 rounded-xl text-sm" data-testid="remote-open-main">
             <MonitorUp className="h-4 w-4" />
@@ -55,10 +55,10 @@ export const MenuSheet: React.FC<{
             Stage monitor
           </button>
         </div>
-        <p className="mt-1.5 text-xs text-fg-subtle">Bubukas sa projector at TV ng musicians na nakakabit sa laptop. Kung hindi bumukas: sa laptop, payagan ang pop-ups para sa site na ito.</p>
+        <p className="mt-1.5 text-xs text-fg-subtle">Opens on the projector and the musicians' TV connected to the laptop. If it does not open: on the laptop, allow pop-ups for this site.</p>
       </div>
       <div>
-        <div className="eyebrow mb-1.5">Gawing screen ang device na ito</div>
+        <div className="eyebrow mb-1.5">Use this device as a screen</div>
         <div className="grid grid-cols-2 gap-2">
           <button onClick={() => onScreen("main")} className="btn btn-secondary h-14 rounded-xl text-sm" data-testid="remote-screen-main">
             <MonitorUp className="h-4 w-4" />
@@ -69,11 +69,11 @@ export const MenuSheet: React.FC<{
             Stage (chords)
           </button>
         </div>
-        <p className="mt-1.5 text-xs text-fg-subtle">Full screen na susunod sa laptop. Para sa tablet o TV na nasa parehong WiFi. Tap sa screen para lumabas.</p>
+        <p className="mt-1.5 text-xs text-fg-subtle">A full screen that follows the laptop. For a tablet or TV on the same WiFi. Tap the screen to exit.</p>
       </div>
       <button onClick={onBackground} className="btn btn-secondary h-14 w-full rounded-xl text-sm" data-testid="remote-open-bg">
         <ImageIcon className="h-4 w-4" />
-        Background ng lyrics
+        Lyrics background
       </button>
       <div className="grid grid-cols-2 gap-2">
         <button onClick={onDisconnect} className="btn btn-ghost h-12 rounded-xl text-sm text-fg-muted" data-testid="remote-disconnect">
@@ -81,7 +81,7 @@ export const MenuSheet: React.FC<{
           Disconnect
         </button>
         <button onClick={onClose} className="btn btn-ghost h-12 rounded-xl text-sm">
-          Isara
+          Close
         </button>
       </div>
     </div>
@@ -163,7 +163,7 @@ export const RemoteScreen: React.FC<{ kind: ScreenKind; live: RemoteSnapshot["li
 
   const wait = (
     <div className="grid h-full w-full place-items-center bg-black p-6 text-center text-sm text-zinc-500" data-testid="remote-screen-waiting">
-      Naghihintay sa laptop… ({waiting})
+      Waiting for the laptop… ({waiting})
     </div>
   );
   const barBtn = "touch-44 inline-flex items-center justify-center gap-1 rounded-md px-2 text-sm hover:bg-white/10";
@@ -201,16 +201,16 @@ export const RemoteScreen: React.FC<{ kind: ScreenKind; live: RemoteSnapshot["li
             <button onClick={() => setPref({ transpose: Math.max(-11, prefs.transpose - 1) })} className={barBtn} aria-label="Transpose down">
               <Minus className="h-4 w-4" />
             </button>
-            <button onClick={() => setPref({ transpose: 0 })} className="min-w-9 rounded-md px-1 py-2 font-mono text-sm tabular-nums hover:bg-white/10" title="Balik sa orihinal">
+            <button onClick={() => setPref({ transpose: 0 })} className="min-w-9 rounded-md px-1 py-2 font-mono text-sm tabular-nums hover:bg-white/10" title="Back to original">
               {prefs.transpose > 0 ? `+${prefs.transpose}` : prefs.transpose}
             </button>
             <button onClick={() => setPref({ transpose: Math.min(11, prefs.transpose + 1) })} className={barBtn} aria-label="Transpose up">
               <Plus className="h-4 w-4" />
             </button>
-            <button onClick={() => setPref({ size: Math.max(0.6, +(prefs.size - 0.1).toFixed(2)) })} className={barBtn} aria-label="Mas maliit na text">
+            <button onClick={() => setPref({ size: Math.max(0.6, +(prefs.size - 0.1).toFixed(2)) })} className={barBtn} aria-label="Smaller text">
               A−
             </button>
-            <button onClick={() => setPref({ size: Math.min(1.8, +(prefs.size + 0.1).toFixed(2)) })} className={barBtn} aria-label="Mas malaking text">
+            <button onClick={() => setPref({ size: Math.min(1.8, +(prefs.size + 0.1).toFixed(2)) })} className={barBtn} aria-label="Bigger text">
               A+
             </button>
             <button onClick={() => setPref({ chords: !prefs.chords })} className={`${barBtn} ${prefs.chords ? "bg-amber-400/20 text-amber-200" : ""}`} aria-pressed={prefs.chords}>
@@ -228,7 +228,7 @@ export const RemoteScreen: React.FC<{ kind: ScreenKind; live: RemoteSnapshot["li
         )}
         <button onClick={onExit} className={`${barBtn} bg-white/10 font-semibold`} data-testid="remote-screen-exit">
           <X className="h-4 w-4" />
-          Lumabas
+          Exit
         </button>
       </div>
     </div>

@@ -163,13 +163,13 @@ export function validateCouchSettings(s: CouchSettings): string | null {
   try {
     u = new URL(s.url);
   } catch {
-    return "Mali ang CouchDB URL (hal. http://localhost:5984).";
+    return "The CouchDB URL is not valid (e.g. http://localhost:5984).";
   }
-  if (u.protocol !== "http:" && u.protocol !== "https:") return "Dapat http:// o https:// ang CouchDB URL.";
-  if (u.username || u.password) return "Huwag ilagay ang username/password sa URL — gamitin ang Login.";
+  if (u.protocol !== "http:" && u.protocol !== "https:") return "The CouchDB URL must start with http:// or https://.";
+  if (u.username || u.password) return "Do not put the username/password in the URL — use Login.";
   const names = syncKinds(s).map((k) => remoteName(s, k));
-  if (!names.every((n) => DB_NAME_RE.test(n))) return "Mali ang pangalan ng database (maliliit na letra, numero, _ lang; hal. wtp_songs).";
-  if (new Set(names).size !== names.length) return "Magkakaiba dapat ang pangalan ng database ng Songs, Bible, PPT at Media.";
+  if (!names.every((n) => DB_NAME_RE.test(n))) return "The database name is not valid (lowercase letters, numbers, and _ only; e.g. wtp_songs).";
+  if (new Set(names).size !== names.length) return "Songs, Bible, PPT, and Media need different database names.";
   return null;
 }
 
@@ -338,12 +338,12 @@ export function startSync(s: CouchSettings): void {
   watchTeamSync();
   const describe = (e: unknown): SyncStatus => {
     const status = (e as { status?: number })?.status;
-    if (status === 401) return { state: "login", message: "Kailangang mag-login ulit sa CouchDB." };
+    if (status === 401) return { state: "login", message: "You need to log in to CouchDB again." };
     // 403 = logged in, but not allowed in that database (cloud: the Pro plan ended and the databases were locked)
-    if (status === 403) return { state: "error", message: s.cloud ? "Walang access sa cloud. Tapos na ba ang Pro plan? Tingnan sa Account." : "Walang access ang account na ito sa database." };
-    if (status === 413) return { state: "error", message: "Masyadong malaki para sa CouchDB (taasan ang max_http_request_size)." };
+    if (status === 403) return { state: "error", message: s.cloud ? "No access to the cloud. Has your Pro plan ended? Check your Account." : "This account has no access to the database." };
+    if (status === 413) return { state: "error", message: "Too big for CouchDB (raise max_http_request_size)." };
     const m = (e as { reason?: string })?.reason || (e as { message?: string })?.message;
-    return { state: "error", message: m ? `Sync error: ${m}` : "Hindi maabot ang CouchDB — susubok ulit." };
+    return { state: "error", message: m ? `Sync error: ${m}` : "Could not reach CouchDB — trying again." };
   };
   const gen = syncGen;
   for (const kind of syncKinds(s)) {

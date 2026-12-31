@@ -194,11 +194,11 @@ export function registerRemoteRoutes(app: Express, port: number) {
     if (dropped) counts();
     for (const [k, v] of loginTries) if (now >= v.resetAt) loginTries.delete(k);
     for (const k of cmdRate.keys()) if (!tokens.has(k)) cmdRate.delete(k);
-    for (const [id, u] of uploads) if (u.ready && now - u.at > RL.UPLOAD_TTL_MS) endUpload(id, { error: "Hindi na-save ng laptop ang upload. Subukan ulit." });
+    for (const [id, u] of uploads) if (u.ready && now - u.at > RL.UPLOAD_TTL_MS) endUpload(id, { error: "The laptop could not save the upload. Please try again." });
   }, RL.HEARTBEAT_MS).unref();
 
   const localOnly = (req: Request, res: Response, next: () => void) => {
-    if (!isLocal(req)) return res.status(403).json({ error: "Sa laptop lang ito (localhost)." });
+    if (!isLocal(req)) return res.status(403).json({ error: "This only works on the laptop (localhost)." });
     next();
   };
   const tokenOf = (req: Request) => String(req.get("X-Remote-Token") || req.query.token || "");
@@ -294,13 +294,13 @@ export function registerRemoteRoutes(app: Express, port: number) {
     }
     if (t.count >= RL.LOGIN_MAX) {
       res.set("Retry-After", String(Math.ceil((t.resetAt - now) / 1000)));
-      return res.status(429).json({ error: "Sobrang daming mali. Subukan ulit pagkalipas ng ilang minuto." });
+      return res.status(429).json({ error: "Too many wrong tries. Please try again after a few minutes." });
     }
     const given = String(req.body?.pin ?? "").trim();
     const ok = given.length === pin.length && crypto.timingSafeEqual(Buffer.from(given), Buffer.from(pin));
     if (!ok) {
       t.count += 1;
-      return res.status(401).json({ error: "Maling PIN." });
+      return res.status(401).json({ error: "Wrong PIN." });
     }
     loginTries.delete(ip);
     const token = crypto.randomBytes(24).toString("hex");
@@ -342,15 +342,15 @@ export function registerRemoteRoutes(app: Express, port: number) {
 
   app.post("/api/remote/cmd", express.json({ limit: RL.CMD_BODY }), (req, res) => {
     const token = tokenOf(req);
-    if (!tokenOk(token)) return res.status(401).json({ error: "Mag-login ulit (PIN)." });
+    if (!tokenOk(token)) return res.status(401).json({ error: "Please log in again (PIN)." });
     const now = Date.now();
     const r = cmdRate.get(token);
     if (r && now - r.at < 1000) {
       if (++r.count > RL.CMD_PER_SEC) return res.status(429).end();
     } else cmdRate.set(token, { count: 1, at: now });
     const cmd = cleanCmd(req.body?.cmd);
-    if (!cmd) return res.status(400).json({ error: "Hindi kilalang command." });
-    if (!activeHost) return res.status(409).json({ error: "Buksan ang Simulator sa laptop." });
+    if (!cmd) return res.status(400).json({ error: "Unknown command." });
+    if (!activeHost) return res.status(409).json({ error: "Open the Simulator on the laptop." });
     send(activeHost, { type: "cmd", cmd }); // only the tab in charge runs phone commands
     res.status(204).end();
   });
@@ -358,24 +358,24 @@ export function registerRemoteRoutes(app: Express, port: number) {
   // ----- 2026-12-08 (Mira): background upload from a phone -----
   app.post("/api/remote/upload", (req, res) => {
     const token = tokenOf(req);
-    if (!tokenOk(token)) return res.status(401).json({ error: "Mag-login ulit (PIN)." });
-    if (!activeHost) return res.status(409).json({ error: "Buksan ang Simulator sa laptop." });
+    if (!tokenOk(token)) return res.status(401).json({ error: "Please log in again (PIN)." });
+    if (!activeHost) return res.status(409).json({ error: "Open the Simulator on the laptop." });
     const mime = String(req.get("Content-Type") || "").split(";")[0].trim().toLowerCase();
     const kind = UPLOAD_TYPES[mime];
-    if (!kind) return res.status(415).json({ error: "JPG, PNG, WebP, MP4 o WebM lang ang puwede." });
+    if (!kind) return res.status(415).json({ error: "Only JPG, PNG, WebP, MP4, or WebM files are allowed." });
     const max = kind === "video" ? RL.VIDEO_MAX : RL.IMAGE_MAX;
     const size = Number(req.get("Content-Length"));
-    if (!Number.isInteger(size) || size <= 0) return res.status(411).json({ error: "Walang laman ang file." });
-    if (size > max) return res.status(413).json({ error: kind === "video" ? "Sobrang laki (max 200 MB bawat video)." : "Sobrang laki (max 25 MB)." });
-    if ([...uploads.values()].some((u) => u.token === token)) return res.status(429).json({ error: "May ina-upload pa. Hintayin muna matapos." });
-    if (uploads.size >= RL.UPLOADS_MAX) return res.status(429).json({ error: "Maraming upload ngayon. Subukan ulit mamaya." });
+    if (!Number.isInteger(size) || size <= 0) return res.status(411).json({ error: "The file is empty." });
+    if (size > max) return res.status(413).json({ error: kind === "video" ? "Too big (max 200 MB per video)." : "Too big (max 25 MB)." });
+    if ([...uploads.values()].some((u) => u.token === token)) return res.status(429).json({ error: "Another upload is still running. Wait for it to finish." });
+    if (uploads.size >= RL.UPLOADS_MAX) return res.status(429).json({ error: "There are many uploads right now. Please try again later." });
     let name = "";
     try {
       name = decodeURIComponent(String(req.get("X-File-Name") || ""));
     } catch {
       /* bad encoding → default name */
     }
-    name = name.replace(/[\u0000-\u001f<>]/g, "").trim().slice(0, 80) || (kind === "video" ? "Video" : "Larawan");
+    name = name.replace(/[\u0000-\u001f<>]/g, "").trim().slice(0, 80) || (kind === "video" ? "Video" : "Picture");
 
     const id = crypto.randomBytes(12).toString("hex");
     const file = uploadPath(id);
@@ -393,16 +393,16 @@ export function registerRemoteRoutes(app: Express, port: number) {
     };
     req.on("data", (c: Buffer) => {
       got += c.length;
-      if (got > size) fail(413, "Mas malaki ang file kaysa sinabi.");
+      if (got > size) fail(413, "The file is bigger than stated.");
     });
-    req.on("aborted", () => fail(400, "Naputol ang upload."));
-    out.on("error", () => fail(500, "Hindi ma-save sa laptop."));
+    req.on("aborted", () => fail(400, "The upload was interrupted."));
+    out.on("error", () => fail(500, "Could not save on the laptop."));
     out.on("finish", () => {
       if (over) return;
-      if (got !== size) return fail(400, "Naputol ang upload.");
+      if (got !== size) return fail(400, "The upload was interrupted.");
       const u = uploads.get(id);
-      if (!u) return fail(500, "Hindi ma-save sa laptop.");
-      if (!activeHost) return fail(409, "Buksan ang Simulator sa laptop.");
+      if (!u) return fail(500, "Could not save on the laptop.");
+      if (!activeHost) return fail(409, "Open the Simulator on the laptop.");
       over = true;
       u.ready = true;
       u.at = Date.now();
@@ -425,7 +425,7 @@ export function registerRemoteRoutes(app: Express, port: number) {
     if (!uploads.get(req.params.id)?.ready) return res.status(404).end();
     const mediaId = typeof req.body?.mediaId === "string" && BG_ID_RE.test(req.body.mediaId) ? req.body.mediaId : undefined;
     const error = typeof req.body?.error === "string" ? req.body.error.slice(0, 200) : undefined;
-    endUpload(req.params.id, mediaId ? { mediaId } : { error: error || "Hindi na-save sa laptop." });
+    endUpload(req.params.id, mediaId ? { mediaId } : { error: error || "Not saved on the laptop." });
     res.status(204).end();
   });
 }

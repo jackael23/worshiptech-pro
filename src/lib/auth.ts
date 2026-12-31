@@ -77,10 +77,10 @@ export async function couchLogin(base: string, name: string, password: string): 
       body: JSON.stringify({ name, password }),
     });
     if (res.ok) return { ok: true };
-    if (res.status === 401) return { ok: false, error: "Mali ang username o password." };
+    if (res.status === 401) return { ok: false, error: "Wrong username or password." };
     return { ok: false, error: `CouchDB: HTTP ${res.status}` };
   } catch {
-    return { ok: false, error: "Hindi maabot ang CouchDB. Bukas ba ito, at naka-enable ang CORS (credentials) para sa address ng app?" };
+    return { ok: false, error: "Could not reach CouchDB. Is it running, and is CORS (credentials) enabled for this app's address?" };
   }
 }
 
@@ -315,14 +315,14 @@ export function onOpenAccount(fn: () => void): () => void {
 
 /** Google sign-in (popup), then reads the plan. */
 export async function login(): Promise<{ ok: boolean; error?: string }> {
-  if (!isFirebaseAvailable()) return { ok: false, error: "Hindi pa naka-setup ang Google sign-in sa app na ito." };
+  if (!isFirebaseAvailable()) return { ok: false, error: "Google sign-in is not set up in this app yet." };
   try {
     const u = await googleSignIn();
     await applyUser(u);
     return { ok: true };
   } catch (e) {
     const code = (e as { code?: string })?.code || "";
-    return { ok: false, error: describeAuthError(code) ?? (code ? `Error: ${code}` : "Hindi naka-login. Subukan ulit.") };
+    return { ok: false, error: describeAuthError(code) ?? (code ? `Error: ${code}` : "Not logged in. Please try again.") };
   }
 }
 
@@ -337,9 +337,9 @@ const authFail = (e: unknown, fallback: string): Result => {
 };
 
 function checkInput(email: string, password?: string): string | null {
-  if (!isFirebaseAvailable()) return "Hindi pa naka-setup ang login sa app na ito.";
-  if (!EMAIL_RE.test(email.trim())) return "Mali ang email. Ilagay ang buong email address.";
-  if (password !== undefined && !password) return "Ilagay ang password.";
+  if (!isFirebaseAvailable()) return "Login is not set up in this app yet.";
+  if (!EMAIL_RE.test(email.trim())) return "The email is not valid. Enter the full email address.";
+  if (password !== undefined && !password) return "Enter the password.";
   return null;
 }
 
@@ -347,13 +347,13 @@ function checkInput(email: string, password?: string): string | null {
 export async function signUpEmail(email: string, password: string, confirm: string): Promise<Result> {
   const bad = checkInput(email, password);
   if (bad) return { ok: false, error: bad };
-  if (password.length < MIN_PASSWORD) return { ok: false, error: `Ang password ay dapat hindi bababa sa ${MIN_PASSWORD} character.` };
-  if (password !== confirm) return { ok: false, error: "Hindi magkapareho ang dalawang password." };
+  if (password.length < MIN_PASSWORD) return { ok: false, error: `The password must have at least ${MIN_PASSWORD} characters.` };
+  if (password !== confirm) return { ok: false, error: "The two passwords do not match." };
   try {
     await applyUser(await emailSignUp(email, password));
     return { ok: true };
   } catch (e) {
-    return authFail(e, "Hindi nagawa ang account. Subukan ulit.");
+    return authFail(e, "The account was not created. Please try again.");
   }
 }
 
@@ -365,7 +365,7 @@ export async function loginEmail(email: string, password: string): Promise<Resul
     await applyUser(await emailSignIn(email, password));
     return { ok: true };
   } catch (e) {
-    return authFail(e, "Hindi naka-login. Subukan ulit.");
+    return authFail(e, "Not logged in. Please try again.");
   }
 }
 
@@ -377,7 +377,7 @@ export async function resetPassword(email: string): Promise<Result> {
     await sendPasswordReset(email);
     return { ok: true };
   } catch (e) {
-    return authFail(e, "Hindi naipadala. Subukan ulit.");
+    return authFail(e, "Not sent. Please try again.");
   }
 }
 
@@ -387,7 +387,7 @@ export async function resendVerifyEmail(): Promise<Result> {
     await resendVerification();
     return { ok: true };
   } catch (e) {
-    return authFail(e, "Hindi naipadala. Subukan ulit.");
+    return authFail(e, "Not sent. Please try again.");
   }
 }
 
@@ -396,9 +396,9 @@ export async function checkVerified(): Promise<Result> {
   try {
     const u = await reloadFirebaseUser();
     if (u?.emailVerified) return { ok: true };
-    return { ok: false, error: "Hindi pa verified. Buksan ang link sa email (tingnan din ang Spam), saka pindutin ulit." };
+    return { ok: false, error: "Not verified yet. Open the link in the email (check Spam too), then press this again." };
   } catch (e) {
-    return authFail(e, "Hindi ma-check ngayon. Subukan ulit.");
+    return authFail(e, "Could not check right now. Please try again.");
   }
 }
 

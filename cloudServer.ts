@@ -87,7 +87,7 @@ export function registerCloudRoutes(app: Express): { reconcile: (account: string
 
   if (!hasAdmin) {
     app.get("/api/cloud/status", (_req, res) => res.json({ available: false, entitled: false, provisioned: false, locked: false }));
-    app.post("/api/cloud/provision", (_req, res) => res.status(503).json({ error: "Walang cloud sync sa server na ito." }));
+    app.post("/api/cloud/provision", (_req, res) => res.status(503).json({ error: "This server has no cloud sync." }));
     return { reconcile };
   }
 
@@ -96,23 +96,23 @@ export function registerCloudRoutes(app: Express): { reconcile: (account: string
   app.get("/api/cloud/status", async (req, res) => {
     try {
       const who = await sessionOf(req);
-      if (!who) return res.status(401).json({ error: "Mag-login muna." });
+      if (!who) return res.status(401).json({ error: "Please log in first." });
       const rec = await getRecord(who.name);
       res.json({ available: true, entitled: who.roles.includes("_admin") || (await proNow(who.name)), provisioned: !!rec, locked: !!rec?.locked });
     } catch (err) {
       console.error("[cloud] status:", (err as Error).message);
-      res.status(502).json({ error: "Hindi mabasa ang cloud sync ngayon." });
+      res.status(502).json({ error: "Could not read the cloud sync right now." });
     }
   });
 
   app.post("/api/cloud/provision", json, async (req, res) => {
     try {
-      if (!sameOrigin(req)) return res.status(403).json({ error: "Hindi pinapayagan." });
+      if (!sameOrigin(req)) return res.status(403).json({ error: "Not allowed." });
       const who = await sessionOf(req);
-      if (!who) return res.status(401).json({ error: "Mag-login muna." });
+      if (!who) return res.status(401).json({ error: "Please log in first." });
       // A server admin can open every database anyway; everyone else needs the Pro role.
       const admin = who.roles.includes("_admin");
-      if (!admin && !(await proNow(who.name))) return res.status(402).json({ error: "Para sa Pro plan ang cloud sync." });
+      if (!admin && !(await proNow(who.name))) return res.status(402).json({ error: "Cloud sync is for the Pro plan." });
 
       const id = cloudId(who.name);
       let rec = await getRecord(who.name);
@@ -132,7 +132,7 @@ export function registerCloudRoutes(app: Express): { reconcile: (account: string
       res.json({ dbs: dbsOf(rec.id) });
     } catch (err) {
       console.error("[cloud] provision:", (err as Error).message);
-      res.status(502).json({ error: "Hindi na-setup ang cloud sync ngayon. Subukan ulit mamaya." });
+      res.status(502).json({ error: "Cloud sync could not be set up right now. Please try again later." });
     }
   });
 

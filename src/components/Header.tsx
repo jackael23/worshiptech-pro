@@ -108,7 +108,7 @@ export const Header: React.FC<HeaderProps> = ({ version, setVersion, language, s
   const [showAccount, setShowAccount] = useState(START.openAccount);
   const auth = useAuth();
   useEffect(() => onOpenAccount(() => setShowAccount(true)), []);
-  const accountTitle = auth.status === "user" ? `Account: ${auth.name} · ${PLAN_LABEL[planFromRoles(auth.roles)]}` : "Account: mag-sign in gamit ang Google";
+  const accountTitle = auth.status === "user" ? `Account: ${auth.name} · ${PLAN_LABEL[planFromRoles(auth.roles)]}` : "Account: sign in with Google";
   return (
     // 2026-11-15 (Sanctuary mockup): desktop app bar sits on the canvas (no bar color), controls are grouped boxes
     <header className="relative z-50 shrink-0 border-b border-line bg-surface lg:border-transparent lg:bg-transparent">
@@ -153,7 +153,7 @@ export const Header: React.FC<HeaderProps> = ({ version, setVersion, language, s
                 <span className={`h-2 w-2 rounded-full ${status.onAir ? "bg-live shadow-[0_0_0_3px_color-mix(in_srgb,var(--c-live)_25%,transparent)]" : "bg-fg-subtle"}`} />
                 {status.onAir ? "ON AIR" : "Standby"}
               </span>
-              <span className={chipCls} data-testid="header-outputs" title="Mga bukas na Projector / Stage window (Output)">
+              <span className={chipCls} data-testid="header-outputs" title="Open Projector / Stage windows (Output)">
                 <span className={`h-2 w-2 rounded-full ${status.projectors + status.stages > 0 ? "bg-ok" : "bg-fg-subtle"}`} />
                 Projector {status.projectors} · Stage {status.stages}
               </span>
@@ -177,7 +177,7 @@ export const Header: React.FC<HeaderProps> = ({ version, setVersion, language, s
             Language
           </label>
           <span className="h-4 w-px bg-line" aria-hidden />
-          <select id="ui-language" value={language} onChange={(e) => setLanguage(e.target.value as SupportedLanguage)} className={groupSelectCls} style={chevron} title="Wika ng sagot / Language">
+          <select id="ui-language" value={language} onChange={(e) => setLanguage(e.target.value as SupportedLanguage)} className={groupSelectCls} style={chevron} title="Help language">
             {LANGUAGES.map((l) => (
               <option key={l} value={l}>
                 {l}
@@ -191,7 +191,7 @@ export const Header: React.FC<HeaderProps> = ({ version, setVersion, language, s
               type="button"
               onClick={fs.toggle}
               className="btn btn-ghost btn-icon tap-target lg:border-line"
-              title={fs.on ? "Lumabas sa full screen (Esc)" : "Full screen (parang F11)"}
+              title={fs.on ? "Exit full screen (Esc)" : "Full screen (like F11)"}
               aria-label={fs.on ? "Exit full screen" : "Full screen"}
               aria-pressed={fs.on}
             >
@@ -203,7 +203,7 @@ export const Header: React.FC<HeaderProps> = ({ version, setVersion, language, s
             onClick={() => setShowAppearance((v) => !v)}
             data-appearance-toggle
             className="btn btn-ghost btn-icon tap-target lg:border-line"
-            title="Appearance: mode, kulay, background"
+            title="Appearance: mode, color, background"
             aria-label="Appearance"
             aria-expanded={showAppearance}
           >

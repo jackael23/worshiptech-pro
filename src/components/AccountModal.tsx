@@ -76,7 +76,7 @@ export const AccountModal: React.FC<Props> = ({ auth, returned = null, onClose }
     setError(null);
     const r = await login();
     setBusy(false);
-    if (!r.ok) setError(r.error || "Hindi naka-login.");
+    if (!r.ok) setError(r.error || "Not logged in.");
   };
 
   const switchMode = (m: EmailMode) => {
@@ -95,12 +95,12 @@ export const AccountModal: React.FC<Props> = ({ auth, returned = null, onClose }
     setInfo(null);
     const r = mode === "signup" ? await signUpEmail(email, password, confirm) : mode === "reset" ? await resetPassword(email) : await loginEmail(email, password);
     setBusy(false);
-    if (!r.ok) return setError(r.error || "May error. Subukan ulit.");
+    if (!r.ok) return setError(r.error || "Something went wrong. Please try again.");
     setPassword("");
     setConfirm("");
     if (mode === "reset") {
       // Firebase does not say whether the email has an account (so nobody can check other people's emails).
-      setInfo("Kung may account ang email na ito, may ipinadala kaming link para magpalit ng password. Tingnan ang inbox (at Spam).");
+      setInfo("If this email has an account, we sent a link to change the password. Check your inbox (and Spam).");
     }
     setMode("login"); // after a logout the form opens as login again
   };
@@ -112,8 +112,8 @@ export const AccountModal: React.FC<Props> = ({ auth, returned = null, onClose }
     setInfo(null);
     const r = await resendVerifyEmail();
     setBusy(false);
-    if (r.ok) setInfo("Naipadala ulit. Tingnan ang inbox (at Spam).");
-    else setError(r.error || "Hindi naipadala.");
+    if (r.ok) setInfo("Sent again. Check your inbox (and Spam).");
+    else setError(r.error || "Not sent.");
   };
 
   const verifiedNow = async () => {
@@ -123,8 +123,8 @@ export const AccountModal: React.FC<Props> = ({ auth, returned = null, onClose }
     setInfo(null);
     const r = await checkVerified();
     setBusy(false);
-    if (r.ok) setInfo("Verified na ang email mo. Salamat!");
-    else setError(r.error || "Hindi pa verified.");
+    if (r.ok) setInfo("Your email is verified. Thank you!");
+    else setError(r.error || "Not verified yet.");
   };
 
   const doLogout = async () => {
@@ -155,7 +155,7 @@ export const AccountModal: React.FC<Props> = ({ auth, returned = null, onClose }
       <div className="relative bg-surface w-full sm:max-w-sm max-h-[92dvh] overflow-y-auto flex flex-col rounded-t-xl sm:rounded-xl shadow-lg border border-line" data-testid="account-modal">
         <div className="flex items-center justify-between px-4 py-3 border-b border-line">
           <h3 className="text-base font-bold text-fg">Account</h3>
-          <button type="button" onClick={onClose} className="p-2 -mr-2 rounded-lg text-fg-subtle hover:bg-surface-3" aria-label="Isara">
+          <button type="button" onClick={onClose} className="p-2 -mr-2 rounded-lg text-fg-subtle hover:bg-surface-3" aria-label="Close">
             <X className="w-5 h-5" />
           </button>
         </div>
@@ -163,7 +163,7 @@ export const AccountModal: React.FC<Props> = ({ auth, returned = null, onClose }
         {auth.status === "user" ? (
           <div className="p-4 space-y-3">
             <div>
-              <div className="text-xs text-fg-subtle">Naka-login bilang</div>
+              <div className="text-xs text-fg-subtle">Logged in as</div>
               <div className="text-sm font-semibold text-fg break-all" data-testid="account-name">{auth.name}</div>
             </div>
             {REQUIRE_EMAIL_VERIFICATION && !auth.verified && (
@@ -171,15 +171,15 @@ export const AccountModal: React.FC<Props> = ({ auth, returned = null, onClose }
                 <p className="flex gap-1.5">
                   <Mail className="w-4 h-4 shrink-0" />
                   <span>
-                    I-verify muna ang email mo: may ipinadala kaming link sa <strong>{auth.name}</strong> (tingnan din ang Spam). Hangga't hindi pa verified, hindi pa magsi-sync ang mga kanta.
+                    Please verify your email first: we sent a link to <strong>{auth.name}</strong> (check Spam too). Songs will not sync until it is verified.
                   </span>
                 </p>
                 <div className="flex flex-wrap gap-1.5">
                   <button type="button" onClick={verifiedNow} disabled={busy} className="btn btn-primary btn-sm" data-testid="account-verified-check">
-                    Na-verify ko na
+                    I have verified it
                   </button>
                   <button type="button" onClick={resend} disabled={busy} className="btn btn-secondary btn-sm" data-testid="account-verify-resend">
-                    Ipadala ulit
+                    Send again
                   </button>
                 </div>
               </div>
@@ -200,17 +200,17 @@ export const AccountModal: React.FC<Props> = ({ auth, returned = null, onClose }
             </div>
             {plan !== "free" && auth.expiresAt && (
               <p className="text-xs text-fg-muted" data-testid="account-expiry">
-                Bayad hanggang <strong className="text-fg">{new Date(auth.expiresAt).toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" })}</strong>.
+                Paid until <strong className="text-fg">{new Date(auth.expiresAt).toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" })}</strong>.
               </p>
             )}
             {auth.uid && (
               <div className="space-y-1">
-                <div className="text-xs text-fg-subtle">Account ID (ipadala ito kapag magbabayad o magpapa-upgrade)</div>
+                <div className="text-xs text-fg-subtle">Account ID (send this when you pay or upgrade)</div>
                 <div className="flex items-center gap-1.5">
                   <code className="flex-1 min-w-0 truncate rounded-md border border-line bg-canvas px-2 py-1 text-xs text-fg select-all" data-testid="account-uid">
                     {auth.uid}
                   </code>
-                  <button type="button" onClick={copyId} className="btn btn-ghost btn-sm" aria-label="Kopyahin ang Account ID" data-testid="account-uid-copy">
+                  <button type="button" onClick={copyId} className="btn btn-ghost btn-sm" aria-label="Copy the Account ID" data-testid="account-uid-copy">
                     {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
                   </button>
                 </div>
@@ -220,12 +220,12 @@ export const AccountModal: React.FC<Props> = ({ auth, returned = null, onClose }
             {auth.offline && (
               <p className="notice-warn text-xs flex gap-1.5">
                 <WifiOff className="w-4 h-4 shrink-0" />
-                Hindi ma-check ang plan ngayon (walang internet?). Ang huling alam na plan ang ginagamit hanggang bumalik ang koneksyon.
+                Could not check your plan right now (no internet?). Your last known plan is used until the connection is back.
               </p>
             )}
             {isAdmin(auth.uid) && !auth.offline && (
               <button type="button" onClick={() => setAdminOpen(true)} className="btn btn-secondary w-full" data-testid="account-admin">
-                <Shield className="w-4 h-4" /> Admin: mga plan
+                <Shield className="w-4 h-4" /> Admin: plans
               </button>
             )}
             <button type="button" onClick={doLogout} disabled={busy} className="btn btn-secondary w-full" data-testid="account-logout">
@@ -235,22 +235,22 @@ export const AccountModal: React.FC<Props> = ({ auth, returned = null, onClose }
         ) : (
           <div className="p-4 space-y-3">
             <p className="text-xs text-fg-subtle">
-              Hindi kailangan ng account para sa songs, Bible at projection. Ang account ay para sa mga paid feature (phone remote, lineup schedule) at sa Team sync ng mga kanta.
+              You don't need an account for songs, Bible, and projection. An account is for paid features (phone remote, lineup schedule) and for Team sync of songs.
             </p>
             {available ? (
               <button type="button" onClick={signIn} disabled={busy || auth.status === "loading"} className="btn btn-primary w-full" data-testid="account-google">
                 {busy ? <LogIn className="w-4 h-4" /> : <GoogleMark />}
-                {busy ? "Sandali…" : "Mag-sign in gamit ang Google"}
+                {busy ? "One moment…" : "Sign in with Google"}
               </button>
             ) : (
-              <p className="notice-warn text-xs">Hindi pa naka-setup ang Google sign-in sa app na ito.</p>
+              <p className="notice-warn text-xs">Google sign-in is not set up in this app yet.</p>
             )}
             {available && (
               <form onSubmit={submitEmail} className="space-y-2" data-testid="account-email-form" noValidate>
                 <div className="flex items-center gap-2 text-[11px] text-fg-subtle">
-                  <span className="h-px flex-1 bg-line" />o gamit ang email<span className="h-px flex-1 bg-line" />
+                  <span className="h-px flex-1 bg-line" />or use your email<span className="h-px flex-1 bg-line" />
                 </div>
-                {mode === "reset" && <p className="text-xs text-fg-muted">Ilagay ang email ng account mo. Padadalhan ka namin ng link para magpalit ng password.</p>}
+                {mode === "reset" && <p className="text-xs text-fg-muted">Enter your account's email. We will send you a link to change your password.</p>}
                 <input
                   className={inputCls}
                   type="email"
@@ -270,7 +270,7 @@ export const AccountModal: React.FC<Props> = ({ auth, returned = null, onClose }
                       autoComplete={mode === "signup" ? "new-password" : "current-password"}
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
-                      placeholder={mode === "signup" ? `Password (hindi bababa sa ${MIN_PASSWORD} character)` : "Password"}
+                      placeholder={mode === "signup" ? `Password (at least ${MIN_PASSWORD} characters)` : "Password"}
                       aria-label="Password"
                       data-testid="account-password"
                     />
@@ -278,7 +278,7 @@ export const AccountModal: React.FC<Props> = ({ auth, returned = null, onClose }
                       type="button"
                       onClick={() => setShowPw((v) => !v)}
                       className="absolute right-1 top-1/2 -translate-y-1/2 p-2 text-fg-subtle hover:text-fg"
-                      aria-label={showPw ? "Itago ang password" : "Ipakita ang password"}
+                      aria-label={showPw ? "Hide the password" : "Show the password"}
                     >
                       {showPw ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                     </button>
@@ -291,33 +291,33 @@ export const AccountModal: React.FC<Props> = ({ auth, returned = null, onClose }
                     autoComplete="new-password"
                     value={confirm}
                     onChange={(e) => setConfirm(e.target.value)}
-                    placeholder="Ulitin ang password"
-                    aria-label="Ulitin ang password"
+                    placeholder="Repeat the password"
+                    aria-label="Repeat the password"
                     data-testid="account-password2"
                   />
                 )}
                 <button type="submit" disabled={busy || auth.status === "loading"} className="btn btn-secondary w-full" data-testid="account-email-submit">
-                  {busy ? "Sandali…" : mode === "signup" ? "Gumawa ng account" : mode === "reset" ? "Ipadala ang link" : "Mag-login"}
+                  {busy ? "One moment…" : mode === "signup" ? "Create account" : mode === "reset" ? "Send the link" : "Log in"}
                 </button>
                 <div className="flex flex-wrap justify-between gap-2 text-xs">
                   {mode === "login" ? (
                     <>
                       <button type="button" onClick={() => switchMode("signup")} className="text-accent hover:underline" data-testid="account-mode-signup">
-                        Wala pang account? Gumawa
+                        No account yet? Create one
                       </button>
                       <button type="button" onClick={() => switchMode("reset")} className="text-fg-muted hover:underline" data-testid="account-mode-reset">
-                        Nakalimutan ang password?
+                        Forgot your password?
                       </button>
                     </>
                   ) : (
                     <button type="button" onClick={() => switchMode("login")} className="text-accent hover:underline" data-testid="account-mode-login">
-                      {mode === "signup" ? "May account na? Mag-login" : "Bumalik sa login"}
+                      {mode === "signup" ? "Already have an account? Log in" : "Back to login"}
                     </button>
                   )}
                 </div>
               </form>
             )}
-            {auth.offline && !error && <p className="text-xs text-warn-text">Walang internet ngayon. Kailangan ng internet para mag-sign in.</p>}
+            {auth.offline && !error && <p className="text-xs text-warn-text">There is no internet right now. You need internet to sign in.</p>}
             {info && (
               <p className="text-xs text-fg-muted" role="status" data-testid="account-info">
                 {info}
@@ -329,7 +329,7 @@ export const AccountModal: React.FC<Props> = ({ auth, returned = null, onClose }
               </p>
             )}
             {/* 2026-11-18: plans and prices visible before logging in */}
-            {available && <PlanSection plan="free" returned={null} onStart={signIn} startLabel="Mag-sign in para mag-subscribe" />}
+            {available && <PlanSection plan="free" returned={null} onStart={signIn} startLabel="Sign in to subscribe" />}
           </div>
         )}
         {/* 2026-12-03 (Mira): build date here too — phones / tablets have no app footer. */}

@@ -86,14 +86,14 @@ export const AdminModal: React.FC<Props> = ({ onClose, onChanged }) => {
 
   const openManual = async () => {
     const id = manualId.trim();
-    if (!ACCOUNT_ID_RE.test(id)) return setMsg("Mali ang Account ID. Kopyahin ito mula sa Account window ng user.");
+    if (!ACCOUNT_ID_RE.test(id)) return setMsg("The Account ID is not valid. Copy it from the user's Account window.");
     const known = rows?.find((r) => r.uid === id);
     if (known) return startEdit(known);
     setBusy(true);
     try {
       const u = await getUser(id);
       startEdit(u ?? { uid: id, email: "", name: "", lastSeen: null, plan: "free", savedPlan: null, expiresAt: null });
-      if (!u) setMsg("Wala pang record ang Account ID na ito. Puwede pa ring i-set ang plan; siguraduhing tama ang ID.");
+      if (!u) setMsg("This Account ID has no record yet. You can still set the plan; make sure the ID is right.");
     } catch (e) {
       setMsg(describeAdminError(e));
     } finally {
@@ -112,16 +112,16 @@ export const AdminModal: React.FC<Props> = ({ onClose, onChanged }) => {
   const save = async () => {
     if (!editing || busy) return;
     const end = endDate();
-    if (end === "bad") return setMsg("Pumili ng petsa.");
+    if (end === "bad") return setMsg("Choose a date.");
     const who = editing.email || editing.uid;
-    const text = `${who}: ${PLAN_LABEL[plan]}${plan === "free" ? "" : end ? ` hanggang ${fmtDate(end.toISOString())}` : ", walang katapusan"}. I-save?`;
+    const text = `${who}: ${PLAN_LABEL[plan]}${plan === "free" ? "" : end ? ` until ${fmtDate(end.toISOString())}` : ", no end date"}. Save?`;
     if (!window.confirm(text)) return;
     setBusy(true);
     setMsg(null);
     try {
       await setPlan(editing.uid, plan, end);
       setEditing(null);
-      setMsg(`Na-save: ${who} → ${PLAN_LABEL[plan]}. Makikita ito ng user pagka-reload o pagbukas ng Account window.`);
+      setMsg(`Saved: ${who} → ${PLAN_LABEL[plan]}. The user will see it after a reload or when they open the Account window.`);
       onChanged?.();
       await load();
     } catch (e) {
@@ -139,13 +139,13 @@ export const AdminModal: React.FC<Props> = ({ onClose, onChanged }) => {
       <div className="relative bg-surface w-full sm:max-w-2xl max-h-[92dvh] overflow-y-auto flex flex-col rounded-t-xl sm:rounded-xl shadow-lg border border-line" data-testid="admin-modal">
         <div className="flex items-center justify-between px-4 py-3 border-b border-line">
           <h3 className="text-base font-bold text-fg inline-flex items-center gap-2">
-            <Shield className="w-4 h-4" /> Admin: mga plan
+            <Shield className="w-4 h-4" /> Admin: plans
           </h3>
           <div className="flex items-center gap-1">
-            <button type="button" onClick={() => void load()} disabled={loading} className="p-2 rounded-lg text-fg-subtle hover:bg-surface-3" aria-label="I-refresh" title="I-refresh">
+            <button type="button" onClick={() => void load()} disabled={loading} className="p-2 rounded-lg text-fg-subtle hover:bg-surface-3" aria-label="Refresh" title="Refresh">
               <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
             </button>
-            <button type="button" onClick={onClose} className="p-2 -mr-2 rounded-lg text-fg-subtle hover:bg-surface-3" aria-label="Isara">
+            <button type="button" onClick={onClose} className="p-2 -mr-2 rounded-lg text-fg-subtle hover:bg-surface-3" aria-label="Close">
               <X className="w-5 h-5" />
             </button>
           </div>
@@ -161,14 +161,14 @@ export const AdminModal: React.FC<Props> = ({ onClose, onChanged }) => {
           {editing ? (
             <div className="rounded-lg border border-line bg-surface-2 p-3 space-y-3" data-testid="admin-edit">
               <div>
-                <div className="font-semibold text-fg break-all">{editing.email || "(walang email pa)"}</div>
+                <div className="font-semibold text-fg break-all">{editing.email || "(no email yet)"}</div>
                 <div className="text-xs text-fg-subtle break-all">
                   {editing.name ? `${editing.name} · ` : ""}
                   {editing.uid}
                 </div>
                 <div className="text-xs text-fg-muted mt-1">
-                  Ngayon: <strong className="text-fg">{PLAN_LABEL[editing.plan]}</strong>
-                  {editing.expiresAt ? ` · hanggang ${fmtDate(editing.expiresAt)}` : editing.plan !== "free" ? " · walang katapusan" : ""}
+                  Now: <strong className="text-fg">{PLAN_LABEL[editing.plan]}</strong>
+                  {editing.expiresAt ? ` · until ${fmtDate(editing.expiresAt)}` : editing.plan !== "free" ? " · no end date" : ""}
                 </div>
               </div>
 
@@ -190,14 +190,14 @@ export const AdminModal: React.FC<Props> = ({ onClose, onChanged }) => {
 
               {plan !== "free" && (
                 <div className="space-y-1.5">
-                  <div className="text-xs text-fg-muted">Hanggang kailan</div>
+                  <div className="text-xs text-fg-muted">Until when</div>
                   <div className="flex flex-wrap gap-1.5">
                     {(
                       [
-                        ["1m", "+1 buwan"],
-                        ["1y", "+1 taon"],
-                        ["none", "Walang katapusan"],
-                        ["date", "Petsa"],
+                        ["1m", "+1 month"],
+                        ["1y", "+1 year"],
+                        ["none", "No end date"],
+                        ["date", "Date"],
                       ] as [ExpiryChoice, string][]
                     ).map(([k, label]) => (
                       <button key={k} type="button" onClick={() => setExpiry(k)} className={`btn btn-sm ${expiry === k ? "btn-primary" : "btn-secondary"}`} data-testid={`admin-exp-${k}`}>
@@ -205,20 +205,20 @@ export const AdminModal: React.FC<Props> = ({ onClose, onChanged }) => {
                       </button>
                     ))}
                   </div>
-                  {expiry === "date" && <input type="date" className="input text-xs" value={date} onChange={(e) => setDate(e.target.value)} aria-label="Petsa ng katapusan" />}
+                  {expiry === "date" && <input type="date" className="input text-xs" value={date} onChange={(e) => setDate(e.target.value)} aria-label="End date" />}
                   <p className="text-xs text-fg-subtle">
-                    {nextEnd === "bad" ? "Pumili ng petsa." : nextEnd ? `Matatapos: ${fmtDate(nextEnd.toISOString())} (may 3 araw pang palugit).` : "Walang katapusan."}
-                    {(expiry === "1m" || expiry === "1y") && editing.expiresAt && Date.parse(editing.expiresAt) > Date.now() ? " Idinagdag sa kasalukuyang petsa." : ""}
+                    {nextEnd === "bad" ? "Choose a date." : nextEnd ? `Ends: ${fmtDate(nextEnd.toISOString())} (plus a 3-day grace period).` : "No end date."}
+                    {(expiry === "1m" || expiry === "1y") && editing.expiresAt && Date.parse(editing.expiresAt) > Date.now() ? " Added to the current end date." : ""}
                   </p>
                 </div>
               )}
 
               <div className="flex gap-2">
                 <button type="button" onClick={() => void save()} disabled={busy} className="btn btn-primary btn-sm" data-testid="admin-save">
-                  {busy ? "Sandali…" : "I-save"}
+                  {busy ? "One moment…" : "Save"}
                 </button>
                 <button type="button" onClick={() => setEditing(null)} disabled={busy} className="btn btn-secondary btn-sm">
-                  Kanselahin
+                  Cancel
                 </button>
               </div>
             </div>
@@ -226,28 +226,28 @@ export const AdminModal: React.FC<Props> = ({ onClose, onChanged }) => {
             <>
               <div className="relative">
                 <Search className="w-4 h-4 absolute left-2.5 top-1/2 -translate-y-1/2 text-fg-subtle" />
-                <input className="input w-full pl-8 text-xs" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Hanapin: email, pangalan o Account ID" aria-label="Hanapin ang user" data-testid="admin-search" />
+                <input className="input w-full pl-8 text-xs" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search: email, name, or Account ID" aria-label="Search users" data-testid="admin-search" />
               </div>
 
               {rows === null && !error ? (
-                <p className="text-xs text-fg-subtle">Kinukuha ang listahan…</p>
+                <p className="text-xs text-fg-subtle">Loading the list…</p>
               ) : (
                 <ul className="divide-y divide-line rounded-lg border border-line" data-testid="admin-list">
-                  {shown.length === 0 && <li className="p-3 text-xs text-fg-subtle">Walang nakita.</li>}
+                  {shown.length === 0 && <li className="p-3 text-xs text-fg-subtle">Nothing found.</li>}
                   {shown.map((u) => (
                     <li key={u.uid} className="p-2.5 flex items-center gap-2">
                       <div className="flex-1 min-w-0">
                         <div className="text-fg font-medium truncate">{u.email || u.uid}</div>
                         <div className="text-xs text-fg-subtle truncate">
-                          {u.name ? `${u.name} · ` : ""}huling login {fmtDate(u.lastSeen)}
+                          {u.name ? `${u.name} · ` : ""}last login {fmtDate(u.lastSeen)}
                         </div>
                       </div>
                       <div className="text-right text-xs shrink-0">
                         <div className="font-semibold text-fg">{PLAN_LABEL[u.plan]}</div>
-                        <div className="text-fg-subtle">{u.expiresAt ? fmtDate(u.expiresAt) : u.plan !== "free" ? "walang katapusan" : ""}</div>
+                        <div className="text-fg-subtle">{u.expiresAt ? fmtDate(u.expiresAt) : u.plan !== "free" ? "no end date" : ""}</div>
                       </div>
                       <button type="button" onClick={() => startEdit(u)} className="btn btn-secondary btn-sm shrink-0" data-testid="admin-edit-btn">
-                        Baguhin
+                        Change
                       </button>
                     </li>
                   ))}
@@ -255,7 +255,7 @@ export const AdminModal: React.FC<Props> = ({ onClose, onChanged }) => {
               )}
 
               <div className="space-y-1">
-                <div className="text-xs text-fg-muted">Wala sa listahan? (lalabas ang user pagka-login niya ulit) Ilagay ang Account ID niya:</div>
+                <div className="text-xs text-fg-muted">Not in the list? (a user appears after they log in again) Enter their Account ID:</div>
                 <div className="flex gap-1.5">
                   <input
                     className="input w-full text-xs"
@@ -263,11 +263,11 @@ export const AdminModal: React.FC<Props> = ({ onClose, onChanged }) => {
                     onChange={(e) => setManualId(e.target.value)}
                     onKeyDown={(e) => e.key === "Enter" && !busy && void openManual()}
                     placeholder="Account ID"
-                    aria-label="Account ID ng user"
+                    aria-label="The user's Account ID"
                     data-testid="admin-manual-id"
                   />
                   <button type="button" onClick={() => void openManual()} disabled={busy} className="btn btn-secondary btn-sm shrink-0">
-                    Buksan
+                    Open
                   </button>
                 </div>
               </div>

@@ -28,7 +28,7 @@ export const PinScreen: React.FC<{
     setBusy(true);
     setError("");
     if (onCode) {
-      const err = await onCode(pin).catch(() => "Hindi makakonekta. May internet ba ang phone?");
+      const err = await onCode(pin).catch(() => "Could not connect. Does the phone have internet?");
       setBusy(false);
       if (err) {
         setError(err);
@@ -46,10 +46,10 @@ export const PinScreen: React.FC<{
       if (r.ok && j.token) return onToken(j.token);
       // 2026-12-09: a wrong PIN from a QR code = an old QR (the laptop made a New PIN since)
       const fromQr = pin === autoPin && r.status === 401;
-      setError(fromQr ? "Luma na ang QR code (napalitan ang PIN). I-scan ulit ang QR sa laptop, o i-type ang PIN." : j.error || (r.status === 404 ? "Walang phone remote sa server na ito." : "Hindi makakonekta."));
+      setError(fromQr ? "This QR code is old (the PIN was changed). Scan the QR code on the laptop again, or type the PIN." : j.error || (r.status === 404 ? "This server has no phone remote." : "Could not connect."));
       setPin("");
     } catch {
-      setError("Hindi maabot ang laptop. Parehong WiFi ba kayo?");
+      setError("Could not reach the laptop. Are you on the same WiFi?");
     } finally {
       setBusy(false);
     }
@@ -78,8 +78,8 @@ export const PinScreen: React.FC<{
           <h1 className="text-xl font-semibold">WorshipTech-Pro Remote</h1>
           <p className="mt-1 text-sm text-fg-muted">
             {cloud
-              ? "Ilagay ang code na nasa laptop (Simulator → Output → Phone remote)."
-              : "Ilagay ang PIN na nasa laptop (Simulator → Output → Phone remote), o i-scan ang QR code doon."}
+              ? "Enter the code shown on the laptop (Simulator → Output → Phone remote)."
+              : "Enter the PIN shown on the laptop (Simulator → Output → Phone remote), or scan the QR code there."}
           </p>
         </div>
         <input
@@ -100,9 +100,9 @@ export const PinScreen: React.FC<{
           </p>
         )}
         <button type="submit" disabled={pin.length !== need || busy} className="btn btn-primary btn-lg h-14 w-full text-base">
-          {busy ? "Kumokonekta…" : "Connect"}
+          {busy ? "Connecting…" : "Connect"}
         </button>
-        {!cloud && <p className="text-xs text-fg-subtle">Tatandaan ng phone na ito ang login hanggang 24 oras, o hanggang palitan ang PIN sa laptop.</p>}
+        {!cloud && <p className="text-xs text-fg-subtle">This phone remembers the login for up to 24 hours, or until the PIN is changed on the laptop.</p>}
       </form>
     </div>
   );

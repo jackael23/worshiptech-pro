@@ -56,7 +56,7 @@ function pass(req: Request, res: Response, base: URL, path: string, opts: { drop
   );
   up.on("error", () => {
     if (res.headersSent) res.destroy();
-    else res.status(502).json({ error: "bad_gateway", reason: "Hindi maabot ang server." });
+    else res.status(502).json({ error: "bad_gateway", reason: "Could not reach the server." });
   });
   res.on("close", () => up.destroy()); // e.g. a _changes long-poll the browser gave up on
   req.pipe(up);
@@ -71,7 +71,7 @@ export function registerCouchProxy(app: Express) {
     const pathname = req.url.split("?")[0];
     if (!ALLOWED.test(pathname) || pathname.includes("..")) return res.status(404).json({ error: "not_found" });
     if (req.method === "POST" && pathname === "/_session" && tooManyLogins(req.ip || "unknown")) {
-      return res.status(429).json({ error: "too_many_requests", reason: "Sobrang daming subok mag-login. Subukan ulit mamaya." });
+      return res.status(429).json({ error: "too_many_requests", reason: "Too many login tries. Please try again later." });
     }
     pass(req, res, couch, req.url, { dropAuthorization: true });
   });
@@ -79,9 +79,9 @@ export function registerCouchProxy(app: Express) {
   if (cloudUrl) {
     const cloud = new URL(cloudUrl);
     app.use(["/api/auth", "/api/billing", "/api/cloud"], (req, res) => {
-      if (req.method !== "GET" && !sameOrigin(req)) return res.status(403).json({ error: "Hindi pinapayagan." });
+      if (req.method !== "GET" && !sameOrigin(req)) return res.status(403).json({ error: "Not allowed." });
       // Same rule as on a stand-alone laptop: accounts are made from the laptop itself, not from the WiFi.
-      if (req.originalUrl.startsWith("/api/auth/signup") && !isLocal(req)) return res.status(403).json({ error: "Sa laptop na may app lang puwedeng gumawa ng account." });
+      if (req.originalUrl.startsWith("/api/auth/signup") && !isLocal(req)) return res.status(403).json({ error: "Accounts can only be created from a laptop running the app." });
       pass(req, res, cloud, req.originalUrl, { dropAuthorization: true });
     });
   }

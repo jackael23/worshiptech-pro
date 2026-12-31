@@ -68,7 +68,10 @@ Keep this file up to date as work progresses (see "Progress log" at the bottom).
 
 ## Conventions
 
-- UI text is Tagalog / Taglish; code comments are English.
+- UI text is **English** (2026-12-31, Jack: more people can use it; it was Tagalog / Taglish). New buttons, labels and
+  messages: short, plain English. Still Tagalog: songs, lyrics, Bibles, the Tagalog Bible book names typed in search
+  ("Juan 3:16" still works), and the Help chat / Guides when the user picks Tagalog or Taglish (default = English).
+  Older notes in this file may quote the old Tagalog button names.
 - Notable changes get a dated comment at the spot (`// 2026-11-09: why`), usually with the reason.
 - Commit messages are short, often Taglish, describing the user-visible change.
 - Stores in `src/lib/` are plain modules (no state library); pure helpers are kept free of DOM/storage.
@@ -366,3 +369,11 @@ Done (2026-11-17), code only: NOT yet run against a real Firebase project (Jack 
   snapshot + `globalStyle` at `schedule[].style`. Tested: tsc + build + Playwright laptop 15/15, phone 8/8 (remote unlocked by
   patching hasFeature in the test browser only), cleanCmd 8/8. Reported bug (video bg → text color hindi nagbabago) hindi
   na-reproduce sa malinis na setup. NOT tested: real phone over WiFi.
+- 2026-12-31 (Mira): Live / projector / phone screen — text style (color, font, size) no longer crossfades, it applies at once
+  (`LiveScreen.tsx`: style left out of `contentKey`; `useCrossfade` shows the current frame on the newest layer). Reason: when the
+  browser held back the fade, the old color stayed over a video background. Tested with the animation held on purpose; NOT
+  confirmed on the real projector.
+- 2026-12-31 (Mira): **Whole UI in English** (Simulator, phone remote, projector / Stage, Account, sync, server messages,
+  `welcome.html`); Help language default = English. Text only, no logic changes (strings replaced through the TypeScript AST).
+  Tested: tsc + build + Playwright scan of the main screens (1440 px + phone sizes; remote unlocked by patching hasFeature in the
+  test browser only): no Tagalog left outside Bible text, no overflowing buttons. NOT tested: every error message, real phone.

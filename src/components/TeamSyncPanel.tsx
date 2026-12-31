@@ -30,10 +30,10 @@ import type { TeamInfo } from "../lib/teamSyncCore";
 // 2026-11-22 (Mira): "Sync" instead of "Team" — sync now turns on by itself after a Google login (personal sync).
 const STATE_LABEL: Record<TeamSyncState, string> = {
   off: "Sync: off",
-  loading: "Sync: sandali…",
-  login: "Sync: mag-login",
-  connecting: "Sync: kumokonekta…",
-  syncing: "Sync: nagsi-sync…",
+  loading: "Sync: one moment…",
+  login: "Sync: log in",
+  connecting: "Sync: connecting…",
+  syncing: "Sync: syncing…",
   synced: "Sync: synced",
   offline: "Sync: offline",
   error: "Sync: error",
@@ -78,7 +78,7 @@ export const TeamSyncPanel: React.FC = () => {
     setMsg(null);
     try {
       const r = await job();
-      if (r && !r.ok) setMsg(r.error || "Hindi natuloy.");
+      if (r && !r.ok) setMsg(r.error || "That did not go through.");
       else if (okText) setMsg(okText);
     } finally {
       setBusy(false);
@@ -87,34 +87,34 @@ export const TeamSyncPanel: React.FC = () => {
 
   const turnOn = (t: TeamInfo) => {
     const text =
-      `Isasama sa team na "${t.name}" ang lahat ng kanta sa browser na ito, at ida-download dito ang mga kanta ng team. ` +
-      "Makikita at mae-edit ng lahat ng member ang mga kantang ito. Habang naka-on ito, hindi isasama ng CouchDB sync ang kanta. Ituloy?";
+      `This adds to the team "${t.name}" all songs in this browser, and downloads the team's songs here. ` +
+      "All members can see and edit these songs. While this is on, CouchDB sync leaves out songs. Continue?";
     if (!window.confirm(text)) return;
-    void run(() => enableTeamSync(t), "Naka-on ang Team sync.");
+    void run(() => enableTeamSync(t), "Team sync is on.");
   };
 
   const turnOff = () => {
     disableTeamSync();
-    setMsg("Naka-off ang sync. Naka-save pa rin ang mga kanta sa browser na ito at sa cloud. Hindi na ito kusang mag-o-on hanggang i-on mo ulit.");
+    setMsg("Sync is off. The songs are still saved in this browser and in the cloud. It will not turn on by itself until you turn it on again.");
   };
 
   const addMember = () => {
     if (!team) return;
     const e = cleanEmail(newMember);
-    if (!e) return setMsg("Mali ang email. Ilagay ang buong Gmail address.");
-    if (team.memberEmails.includes(e)) return setMsg("Kasali na ang email na iyan.");
-    if (team.memberEmails.length >= TEAM_LIMITS.MAX_MEMBERS) return setMsg(`Hanggang ${TEAM_LIMITS.MAX_MEMBERS} member lang ang isang team.`);
+    if (!e) return setMsg("The email is not valid. Enter the full Gmail address.");
+    if (team.memberEmails.includes(e)) return setMsg("That email is already a member.");
+    if (team.memberEmails.length >= TEAM_LIMITS.MAX_MEMBERS) return setMsg(`Up to ${TEAM_LIMITS.MAX_MEMBERS} members per team.`);
     void run(async () => {
       const r = await saveMembers(team, [...team.memberEmails, e]);
       if (r.ok) setNewMember("");
       return r;
-    }, `Naidagdag si ${e}. Mag-login siya gamit ang Google sa app at i-on ang Team sync.`);
+    }, `Added ${e}. They should log in with Google in the app and turn on Team sync.`);
   };
 
   const removeMember = (email: string) => {
     if (!team) return;
-    if (!window.confirm(`Alisin si ${email} sa team? Maiiwan sa browser niya ang mga kantang na-download na niya.`)) return;
-    void run(() => saveMembers(team, team.memberEmails.filter((m) => m !== email)), `Naalis si ${email}.`);
+    if (!window.confirm(`Remove ${email} from the team? Songs they already downloaded will stay in their browser.`)) return;
+    void run(() => saveMembers(team, team.memberEmails.filter((m) => m !== email)), `Removed ${email}.`);
   };
 
   const owner = isTeamOwner(team);
@@ -126,28 +126,27 @@ export const TeamSyncPanel: React.FC = () => {
         type="button"
         onClick={() => setOpen((o) => !o)}
         className="tap-target inline-flex items-center gap-1.5 px-2 py-1 rounded-md border border-line bg-surface-2 hover:bg-surface-3 text-fg-muted"
-        title={status.message || (lastSync ? `Huling sync: ${lastSync}` : "Sync ng kanta gamit ang Google account")}
+        title={status.message || (lastSync ? `Last sync: ${lastSync}` : "Sync songs with a Google account")}
         data-testid="team-status"
         aria-expanded={open}
       >
         <Users className="w-3.5 h-3.5" />
         <span className={`w-2 h-2 rounded-full ${STATE_DOT[shownState]}`} />
         {STATE_LABEL[shownState]}
-        {on && status.pending > 0 ? <span className="text-fg-subtle"> · {status.pending} hindi pa naipapadala</span> : null}
+        {on && status.pending > 0 ? <span className="text-fg-subtle"> · {status.pending} not sent yet</span> : null}
         {shownState === "synced" && lastSync ? <span className="text-fg-subtle"> · {lastSync}</span> : null}
       </button>
 
       {open && (
         <div className="mt-1.5 p-2.5 rounded-lg border border-line bg-surface-2 space-y-2" data-testid="team-panel">
           <div className="flex items-center justify-between">
-            <strong className="text-fg">Sync ng kanta</strong>
-            <button type="button" onClick={() => setOpen(false)} className="tap-target p-1 text-fg-subtle hover:text-fg" aria-label="Isara">
+            <strong className="text-fg">Song sync</strong>
+            <button type="button" onClick={() => setOpen(false)} className="tap-target p-1 text-fg-subtle hover:text-fg" aria-label="Close">
               <X className="w-3.5 h-3.5" />
             </button>
           </div>
           <p className="text-fg-subtle">
-            Pagka-login sa Google, kusang nagsi-sync ang mga kanta mo, kaya pareho ang kanta sa lahat ng device mo. Laging naka-save muna sa browser na ito, kaya gumagana kahit walang internet;
-            sumasabay ito kapag may internet na. Puwede ka ring magdagdag ng kasama para iisa ang kanta ng buong team.
+            After you log in with Google, your songs sync by themselves, so all your devices have the same songs. They are always saved in this browser first, so it works without internet and syncs once you are online. You can also add teammates so the whole team shares one set of songs.
           </p>
 
           {!status.email && auth.status === "user" && !auth.verified ? (
@@ -155,24 +154,24 @@ export const TeamSyncPanel: React.FC = () => {
             <div className="space-y-1.5" data-testid="team-unverified">
               {REQUIRE_EMAIL_VERIFICATION ? (
                 <>
-                  <p className="text-fg-muted">I-verify muna ang email mo (<strong className="text-fg break-all">{auth.name}</strong>) gamit ang link na ipinadala namin, saka magsi-sync ang mga kanta.</p>
+                  <p className="text-fg-muted">Please verify your email first (<strong className="text-fg break-all">{auth.name}</strong>) with the link we sent, then your songs will sync.</p>
                   <button type="button" onClick={openAccount} className="btn btn-secondary btn-sm">
-                    Buksan ang Account
+                    Open Account
                   </button>
                 </>
               ) : (
-                <p className="text-fg-muted">Sa ngayon, Google account lang ang nakakapag-sync ng kanta. Naka-save pa rin ang mga kanta sa browser na ito.</p>
+                <p className="text-fg-muted">For now, only Google accounts can sync songs. Your songs are still saved in this browser.</p>
               )}
             </div>
           ) : !status.email ? (
             <button type="button" onClick={() => void run(loginGoogle)} disabled={busy || status.state === "loading"} className="btn btn-primary btn-sm" data-testid="team-login">
-              <LogIn className="w-3.5 h-3.5" /> {busy ? "Sandali…" : "Login gamit ang Google"}
+              <LogIn className="w-3.5 h-3.5" /> {busy ? "One moment…" : "Login with Google"}
             </button>
           ) : (
             <>
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-fg-muted">
-                  Naka-login: <strong className="text-fg break-all" data-testid="team-user">{status.email}</strong>
+                  Logged in: <strong className="text-fg break-all" data-testid="team-user">{status.email}</strong>
                 </span>
                 <button type="button" onClick={() => void run(logoutGoogle)} disabled={busy} className="btn btn-secondary btn-sm" data-testid="team-logout">
                   <LogOut className="w-3.5 h-3.5" /> Logout
@@ -188,7 +187,7 @@ export const TeamSyncPanel: React.FC = () => {
                           Team: <strong className="text-fg">{team.name}</strong>
                         </>
                       ) : team && owner ? (
-                        "Naka-sync sa Google account mo."
+                        "Synced to your Google account."
                       ) : (
                         <>
                           Team: <strong className="text-fg">{team?.name || settings.teamName}</strong>
@@ -196,33 +195,33 @@ export const TeamSyncPanel: React.FC = () => {
                       )}
                     </span>
                     <button type="button" onClick={turnOff} className="btn btn-secondary btn-sm" data-testid="team-off">
-                      I-off
+                      Turn off
                     </button>
                   </div>
                   {/* 2026-12-02 (Jarvis): song limit (review #9) */}
                   {typeof status.songCount === "number" && (
                     <p className={status.songCount >= TEAM_LIMITS.MAX_SONGS ? "text-warn-text" : "text-fg-subtle"} data-testid="team-song-count">
-                      Kanta sa sync: {status.songCount.toLocaleString()} / {TEAM_LIMITS.MAX_SONGS.toLocaleString()}
+                      Songs in sync: {status.songCount.toLocaleString()} / {TEAM_LIMITS.MAX_SONGS.toLocaleString()}
                     </p>
                   )}
                   {status.pending > 0 && (
                     <p className="text-fg-muted" data-testid="team-pending">
-                      {status.pending} pagbabago ang hindi pa naipapadala. Ligtas ito sa browser na ito at ipapadala pagbalik ng internet.
+                      {status.pending} change(s) not sent yet. They are safe in this browser and will be sent when the internet is back.
                     </p>
                   )}
                   {team && team.memberEmails.length > 0 && (
                     <div className="space-y-1">
                       <div className="text-fg-muted">
-                        Kasama sa sync ({team.memberEmails.length}/{TEAM_LIMITS.MAX_MEMBERS})
-                        {owner && team.memberEmails.length === 1 ? " · opsyonal: idagdag ang Gmail ng kasama para iisa ang kanta ng team" : ""}
+                        In this sync ({team.memberEmails.length}/{TEAM_LIMITS.MAX_MEMBERS})
+                        {owner && team.memberEmails.length === 1 ? " · optional: add a teammate's Gmail so the team shares one set of songs" : ""}
                       </div>
                       <ul className="space-y-0.5" data-testid="team-members">
                         {team.memberEmails.map((m) => (
                           <li key={m} className="flex items-center gap-1.5">
                             <span className="text-fg break-all">{m}</span>
-                            {m === team.ownerEmail && <span className="text-fg-subtle">(may-ari)</span>}
+                            {m === team.ownerEmail && <span className="text-fg-subtle">(owner)</span>}
                             {owner && m !== team.ownerEmail && (
-                              <button type="button" onClick={() => removeMember(m)} disabled={busy} className="tap-target p-1 text-fg-subtle hover:text-live" aria-label={`Alisin si ${m}`} title="Alisin sa team">
+                              <button type="button" onClick={() => removeMember(m)} disabled={busy} className="tap-target p-1 text-fg-subtle hover:text-live" aria-label={`Remove ${m}`} title="Remove from team">
                                 <Trash2 className="w-3.5 h-3.5" />
                               </button>
                             )}
@@ -237,16 +236,16 @@ export const TeamSyncPanel: React.FC = () => {
                             value={newMember}
                             onChange={(e) => setNewMember(e.target.value)}
                             onKeyDown={(e) => e.key === "Enter" && !busy && addMember()}
-                            placeholder="Gmail ng kasama (hal. juan@gmail.com)"
-                            aria-label="Gmail ng bagong member"
+                            placeholder="Teammate's Gmail (e.g. juan@gmail.com)"
+                            aria-label="New member's Gmail"
                             data-testid="team-member-input"
                           />
                           <button type="button" onClick={addMember} disabled={busy} className="btn btn-primary btn-sm shrink-0" data-testid="team-member-add">
-                            <UserPlus className="w-3.5 h-3.5" /> Idagdag
+                            <UserPlus className="w-3.5 h-3.5" /> Add
                           </button>
                         </div>
                       ) : (
-                        <p className="text-fg-subtle">Ang may-ari ng team ang nagdadagdag at nag-aalis ng members.</p>
+                        <p className="text-fg-subtle">Only the team owner can add and remove members.</p>
                       )}
                     </div>
                   )}
@@ -261,13 +260,13 @@ export const TeamSyncPanel: React.FC = () => {
                             <strong className="text-fg">{t.name}</strong> · {t.memberEmails.length} member
                           </span>
                           <button type="button" onClick={() => turnOn(t)} disabled={busy} className="btn btn-primary btn-sm" data-testid="team-on-btn">
-                            <Users className="w-3.5 h-3.5" /> I-on ang sync
+                            <Users className="w-3.5 h-3.5" /> Turn on sync
                           </button>
                         </li>
                       ))}
                     </ul>
                   ) : (
-                    <p className="text-fg-subtle">Wala pang sync. Gumawa sa ibaba, o ibigay ang Gmail mo sa may-ari ng isang team para maidagdag ka.</p>
+                    <p className="text-fg-subtle">No sync yet. Create one below, or give your Gmail to a team owner so they can add you.</p>
                   )}
                   {!ownsATeam() && (
                     <div className="flex gap-1.5">
@@ -276,13 +275,13 @@ export const TeamSyncPanel: React.FC = () => {
                         value={teamName}
                         maxLength={TEAM_LIMITS.MAX_NAME}
                         onChange={(e) => setTeamName(e.target.value)}
-                        onKeyDown={(e) => e.key === "Enter" && !busy && void run(() => createTeam(teamName), "Nagawa ang team. I-on ang sync para magsimula.")}
-                        placeholder="Pangalan ng team (hal. pangalan ng church)"
-                        aria-label="Pangalan ng bagong team"
+                        onKeyDown={(e) => e.key === "Enter" && !busy && void run(() => createTeam(teamName), "Team created. Turn on sync to start.")}
+                        placeholder="Team name (e.g. church name)"
+                        aria-label="New team name"
                         data-testid="team-name-input"
                       />
-                      <button type="button" onClick={() => void run(() => createTeam(teamName), "Nagawa ang team. I-on ang sync para magsimula.")} disabled={busy} className="btn btn-secondary btn-sm shrink-0" data-testid="team-create">
-                        Gumawa ng team
+                      <button type="button" onClick={() => void run(() => createTeam(teamName), "Team created. Turn on sync to start.")} disabled={busy} className="btn btn-secondary btn-sm shrink-0" data-testid="team-create">
+                        Create team
                       </button>
                     </div>
                   )}
