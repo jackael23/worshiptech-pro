@@ -9,6 +9,7 @@ import { hasFeature, planFromRoles } from "../../lib/entitlements";
 import { SCALE_MIN, SCALE_MAX } from "../../lib/textStyle";
 import { BASE_TEXT_SCALE, fitSlide } from "../../lib/textFit";
 import { SlideEditDialog } from "../SlideEditDialog";
+import type { SlideLook, SlideLookChange } from "../SlideEditDialog";
 import { canSplit } from "../../lib/slideEdit";
 import { LineupsModal } from "../LineupsModal";
 import { ResizeHandle } from "../ResizeHandle";
@@ -32,6 +33,9 @@ export interface SchedulePanelProps {
   slideEdit: { itemId: string; slideIdx: number; title: string; initial: string; savesTo: "song" | "item"; hasChords: boolean; };
   setSlideEdit: React.Dispatch<React.SetStateAction<{ itemId: string; slideIdx: number; title: string; initial: string; savesTo: "song" | "item"; hasChords: boolean; }>>;
   saveSlideEdit: (itemId: string, idx: number, block: string) => void;
+  /** 2026-12-13 (Mira): Itsura tab of the ✏️ edit box */
+  lookFor: (itemId: string) => SlideLook | undefined;
+  saveItemLook: (itemId: string, change: SlideLookChange) => void;
   songEditNotice: string;
   schedListRef: React.RefObject<HTMLDivElement>;
   layout: import("../../lib/panelLayout").PanelLayout;
@@ -79,6 +83,8 @@ export const SchedulePanel: React.FC<SchedulePanelProps> = ({
   slideEdit,
   setSlideEdit,
   saveSlideEdit,
+  lookFor,
+  saveItemLook,
   songEditNotice,
   schedListRef,
   layout,
@@ -170,6 +176,9 @@ export const SchedulePanel: React.FC<SchedulePanelProps> = ({
         initial={slideEdit.initial}
         savesTo={slideEdit.savesTo}
         hasChords={slideEdit.hasChords}
+        look={lookFor(slideEdit.itemId)}
+        previewText={scheduleItems.find((i) => i.id === slideEdit.itemId)?.slides[slideEdit.slideIdx]?.text}
+        onSaveLook={(change) => saveItemLook(slideEdit.itemId, change)}
         onClose={() => setSlideEdit(null)}
         onSave={(block) => {
           saveSlideEdit(slideEdit.itemId, slideEdit.slideIdx, block);

@@ -6,7 +6,7 @@
  * (remoteCloud.ts, Firebase Realtime Database) instead.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { LiveState, ScheduleItem, ResolvedTextStyle, BackgroundSettings } from "../types";
+import type { LiveState, ScheduleItem, ResolvedTextStyle, BackgroundSettings, TextStyle } from "../types";
 import type { BibleLookupResult } from "./bibleLookup";
 import { SAMPLE_BACKGROUNDS } from "../data/easyworshipData";
 // 2026-12-05 (Jarvis): online remote (live site) — see remoteCloud.ts
@@ -56,9 +56,12 @@ export interface RemoteSnapshot {
   next?: { label: string; text: string; image?: string; background?: string; textColor?: string; textStyle?: ResolvedTextStyle; bgSettings?: BackgroundSettings } | null;
   selected: { itemId: string | null; slide: number };
   /** `bg` (2026-11-17) = id of the item's background when it is one from the picker list. */
-  schedule: { id: string; title: string; type: ScheduleItem["type"]; slides: RemoteSlide[]; bg?: string }[];
+  /** `style` (2026-12-13) = the item's own text style (missing = it uses the Global one). */
+  schedule: { id: string; title: string; type: ScheduleItem["type"]; slides: RemoteSlide[]; bg?: string; style?: TextStyle }[];
   /** 2026-11-17: id of the whole-schedule background (null = none). */
   allBg?: string | null;
+  /** 2026-12-13 (Mira): the Global text style, for the phone's Itsura tab (missing = an older laptop page). */
+  globalStyle?: TextStyle;
 }
 
 // ---------- pictures: phones get small copies (PowerPoint slides can be several MB) ----------
@@ -133,6 +136,7 @@ export function scheduleForRemote(
       };
     }),
     bg: backgroundIdOf(it),
+    ...(it.textStyle ? { style: it.textStyle } : {}),
   }));
 }
 

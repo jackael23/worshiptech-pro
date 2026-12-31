@@ -4,9 +4,12 @@
  * site). Moved here from remoteServer.ts without changing what is allowed, so both ways accept
  * exactly the same commands. Pure (no DOM / network), so the Node server can import it too.
  * 2026-12-10 (Jarvis): merge — + "edit-slide", "slide-size", "new-song" (Mira, 12-08/09; were in remoteServer.ts).
+ * 2026-12-13 (Mira): + "item-look" (Itsura tab of the ✏️ edit box).
  */
+import type { TextStyle } from "../types";
+import { sanitizeTextStyle } from "./textStyle";
 
-export const ALLOWED_CMDS = ["next", "prev", "golive", "black", "clear", "logo", "live", "select", "alert", "stage-msg", "add-song", "remove", "move", "reorder", "bible-lookup", "add-verses", "set-bg", "open-output", "edit-slide", "slide-size", "new-song"] as const;
+export const ALLOWED_CMDS = ["next", "prev", "golive", "black", "clear", "logo", "live", "select", "alert", "stage-msg", "add-song", "remove", "move", "reorder", "bible-lookup", "add-verses", "set-bg", "open-output", "edit-slide", "slide-size", "new-song", "item-look"] as const;
 
 export type RemoteCmd =
   | { type: "next" | "prev" | "golive" | "black" | "clear" | "logo" }
@@ -32,7 +35,10 @@ export type RemoteCmd =
   // 2026-12-08 (Mira): text size of ONE slide from the phone's Live tab (same as the laptop's − / + per slide; 1 = 100%)
   | { type: "slide-size"; itemId: string; slide: number; scale: number }
   // 2026-12-09 (Mira): new My Song typed on the phone; the laptop saves it, then adds it to the schedule / LIVE if asked
-  | { type: "new-song"; title: string; author: string; key: string; lyrics: string; then: "none" | "add" | "live" };
+  | { type: "new-song"; title: string; author: string; key: string; lyrics: string; then: "none" | "add" | "live" }
+  // 2026-12-13 (Mira): look of ONE schedule item from the ✏️ edit box ("Itsura"): its background (null = none)
+  // and/or its own text style (null = back to Global). A missing field = unchanged.
+  | { type: "item-look"; itemId: string; bg?: string | null; style?: TextStyle | null };
 
 /** Longest alert / stage message a phone may send. */
 export const ALERT_MAX = 200;
@@ -151,6 +157,23 @@ export function cleanCmd(raw: unknown): RemoteCmd | null {
     const field = (v: unknown) => (typeof v === "string" ? v.trim().slice(0, SONG_FIELD_MAX) : "");
     const then = c.then === "add" || c.then === "live" ? c.then : "none";
     return { type, title, author: field(c.author), key: field(c.key), lyrics, then };
+  }
+  // 2026-12-13 (Mira): Itsura — background id (same rule as set-bg) and/or a text style (repaired like a saved one)
+  if (type === "item-look") {
+    if (typeof c.itemId !== "string" || !ID_RE.test(c.itemId)) return null;
+    const out: { type: "item-look"; itemId: string; bg?: string | null; style?: TextStyle | null } = { type, itemId: c.itemId };
+    if ("bg" in c) {
+      if (c.bg === null) out.bg = null;
+      else if (typeof c.bg === "string" && BG_ID_RE.test(c.bg)) out.bg = c.bg;
+      else return null;
+    }
+    if ("style" in c) {
+      if (c.style === null) out.style = null;
+      else if (c.style && typeof c.style === "object") out.style = sanitizeTextStyle(c.style);
+      else return null;
+    }
+    if (out.bg === undefined && out.style === undefined) return null;
+    return out;
   }
   return { type } as RemoteCmd;
 }

@@ -4,9 +4,11 @@ import { Play, Image as ImageIcon, Plus, ArrowUp, ArrowDown, Trash2, X, Pencil, 
 import type { TabProps } from "./shared";
 import { SlideEditDialog } from "../SlideEditDialog";
 import { REMOTE_EDIT_MAX } from "../../lib/remoteLink";
+import type { RemoteLibrary } from "../../lib/remoteLink";
 import { moveItem, useDragReorder } from "../../lib/dragReorder";
 
-export const ScheduleTab: React.FC<TabProps & { onAdd: () => void }> = ({ snap, cmd, disabled, onAdd }) => {
+// 2026-12-13 (Mira): + library (backgrounds for the ✏️ edit box's Itsura tab)
+export const ScheduleTab: React.FC<TabProps & { onAdd: () => void; library?: RemoteLibrary | null }> = ({ snap, cmd, disabled, onAdd, library }) => {
   const { live, schedule, selected } = snap;
   const [open, setOpen] = useState<string | null>(live.activeScheduleItemId || selected.itemId);
   const liveRowRef = useRef<HTMLDivElement | null>(null);
@@ -187,6 +189,12 @@ export const ScheduleTab: React.FC<TabProps & { onAdd: () => void }> = ({ snap, 
           initial={slideEdit.edit.initial}
           savesTo={slideEdit.edit.savesTo}
           hasChords={slideEdit.edit.hasChords}
+          // 2026-12-13 (Mira): Itsura tab — only when the laptop page is new enough to send the Global style
+          look={(() => {
+            const it = schedule.find((i) => i.id === slideEdit.itemId);
+            return it && snap.globalStyle ? { backgrounds: library?.backgrounds ?? null, bg: it.bg ?? null, style: it.style ?? null, globalStyle: snap.globalStyle } : undefined;
+          })()}
+          onSaveLook={(change) => !disabled && cmd({ type: "item-look", itemId: slideEdit.itemId, ...change })}
           onClose={() => setSlideEdit(null)}
           onSave={(block) => {
             // the laptop saves it; the new slides come back with the next snapshot

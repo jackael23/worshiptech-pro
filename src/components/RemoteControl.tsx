@@ -393,7 +393,7 @@ export const RemoteControl: React.FC = () => {
         ) : tab === "live" ? (
           <LiveTab snap={snap} cmd={cmd} disabled={disabled} />
         ) : tab === "schedule" ? (
-          <ScheduleTab snap={snap} cmd={cmd} disabled={disabled} onAdd={() => setTab("library")} />
+          <ScheduleTab snap={snap} cmd={cmd} disabled={disabled} onAdd={() => setTab("library")} library={library} />
         ) : tab === "library" ? (
           <LibraryTab library={library} lookup={lookup} cmd={cmd} disabled={disabled} toast={setToast} />
         ) : tab === "chords" ? (

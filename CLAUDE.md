@@ -359,3 +359,10 @@ Done (2026-11-17), code only: NOT yet run against a real Firebase project (Jack 
   patching hasFeature in the test browser only; QR na-decode gamit ang jsQR): 13/13 — tamang link + PIN, isang login lang,
   nabura ang hash, naalala ang login, sumusunod sa New PIN, lumang QR → mensahe, scan habang bukas ang tab, pag-type ng PIN
   gumagana pa rin. NOT tested: totoong phone camera (Android / iPhone) sa WiFi ng simbahan.
+- 2026-12-13 (Mira): **Edit slide → "Itsura" tab** (laptop ✏️ / F2 at phone ✏️): background ng item (Wala / Media uploads /
+  built-in, parehong listahan ng phone Background sheet) + sariling text style ng item (TextStyleEditor) o "Ibalik sa global".
+  Para sa buong item; nag-a-apply lang pagka-Save (sabay sa text). Laptop: `saveItemLook` (style muna, tapos background via
+  `resolveSongBackground`). Phone: command `item-look` { itemId, bg?: id|null, style?: TextStyle|null } (`cleanCmd` → `sanitizeTextStyle`);
+  snapshot + `globalStyle` at `schedule[].style`. Tested: tsc + build + Playwright laptop 15/15, phone 8/8 (remote unlocked by
+  patching hasFeature in the test browser only), cleanCmd 8/8. Reported bug (video bg → text color hindi nagbabago) hindi
+  na-reproduce sa malinis na setup. NOT tested: real phone over WiFi.

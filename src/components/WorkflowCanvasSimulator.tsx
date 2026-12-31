@@ -35,7 +35,8 @@ import { LiveMainScreen } from "./LiveScreen";
 import { StageView, loadStagePrefs, STAGE_PREFS_KEY, StagePrefs } from "./StageScreen";
 import { openOutputWindow, listScreens, ScreenChoice, OutputKind } from "../lib/liveChannel";
 import type { StoredPresentation } from "../lib/presentationStore";
-import { useRemoteHost, scheduleForRemote, remoteSlideText, tinyPicture, RemoteCmd, RemoteBackground } from "../lib/remoteLink";
+import { useRemoteHost, scheduleForRemote, remoteSlideText, tinyPicture, backgroundIdOf, RemoteCmd, RemoteBackground } from "../lib/remoteLink";
+import type { SlideLook, SlideLookChange } from "./SlideEditDialog";
 import { useAuth } from "../lib/auth";
 import { hasFeature, planFromRoles } from "../lib/entitlements";
 import { loadTextStyle, saveTextStyle, resolveTextStyle, sameStyle, keepSlideSizes } from "../lib/textStyle";
@@ -1048,6 +1049,10 @@ export const WorkflowCanvasSimulator: React.FC<WorkflowCanvasSimulatorProps> = (
         saveSlideEdit(item.id, cmd.slide, cmd.block);
         return true;
       }
+      // 2026-12-13 (Mira): Itsura tab of the phone's ✏️ edit box — same save as the laptop's
+      case "item-look":
+        saveItemLook(cmd.itemId, { ...(cmd.bg !== undefined ? { bg: cmd.bg } : {}), ...(cmd.style !== undefined ? { style: cmd.style } : {}) });
+        return true;
       // 2026-12-08 (Mira): − / + text size from the phone's Live tab — same as the laptop's per-slide size
       case "slide-size": {
         const item = scheduleRef.current.find((i) => i.id === cmd.itemId);
@@ -1106,9 +1111,12 @@ export const WorkflowCanvasSimulator: React.FC<WorkflowCanvasSimulatorProps> = (
     saveRemoteUpload,
   );
   // 2026-11-17: Media uploads for the phone's Background picker — a tiny JPEG of each (the files stay here)
+  // 2026-12-13 (Mira): also while the ✏️ edit box is open — its Itsura tab uses the same list
   const [remoteUploads, setRemoteUploads] = useState<RemoteBackground[]>([]);
+  const [uploadsReady, setUploadsReady] = useState(false);
+  const wantUploads = remote.availability === "ready" || !!slideEdit;
   useEffect(() => {
-    if (remote.availability !== "ready") return;
+    if (!wantUploads) return;
     let alive = true;
     const load = async () => {
       const items = await listMedia()
@@ -1119,7 +1127,10 @@ export const WorkflowCanvasSimulator: React.FC<WorkflowCanvasSimulatorProps> = (
         const thumb = m.thumbUrl ? await tinyPicture(m.thumbUrl) : "";
         if (thumb) out.push({ id: m.id, name: m.name.slice(0, 60), kind: m.kind, thumb });
       }
-      if (alive) setRemoteUploads(out);
+      if (alive) {
+        setRemoteUploads(out);
+        setUploadsReady(true);
+      }
     };
     void load();
     const stop = watchMedia(() => void load());
@@ -1127,7 +1138,37 @@ export const WorkflowCanvasSimulator: React.FC<WorkflowCanvasSimulatorProps> = (
       alive = false;
       stop();
     };
-  }, [remote.availability]);
+  }, [wantUploads]);
+  // 2026-12-13 (Mira): Itsura tab of the ✏️ edit box (laptop + phone) — background + own text style of ONE item
+  const lookBackgrounds: RemoteBackground[] = [...SAMPLE_BACKGROUNDS.map((b): RemoteBackground => ({ id: b.id, name: b.name, kind: "built-in", css: b.css })), ...remoteUploads];
+  const lookFor = (itemId: string): SlideLook | undefined => {
+    const it = scheduleItems.find((i) => i.id === itemId);
+    if (!it) return undefined;
+    return { backgrounds: uploadsReady ? lookBackgrounds : null, bg: backgroundIdOf(it) ?? null, currentCss: it.background, style: it.textStyle ?? null, globalStyle };
+  };
+  /** Saves the Itsura change (from the laptop or the phone). Style first (sync), then the background (a Media file is read). */
+  const saveItemLook = (itemId: string, change: SlideLookChange) => {
+    if (!scheduleRef.current.some((i) => i.id === itemId)) return;
+    if (change.style !== undefined) {
+      const items = scheduleRef.current.map((i) => (i.id === itemId ? { ...i, textStyle: change.style } : i));
+      scheduleRef.current = items;
+      setScheduleItems(items);
+      refreshLiveStyle(globalStyle, items);
+    }
+    if (change.bg === undefined) return;
+    const apply = (css: string | null, mediaId?: string) => {
+      const items = scheduleRef.current.map((i) => (i.id === itemId ? { ...i, background: css || undefined, bgMediaId: (css && mediaId) || undefined } : i));
+      scheduleRef.current = items;
+      setScheduleItems(items);
+      refreshLiveBackground(items);
+    };
+    if (change.bg === null) apply(null);
+    // a picture / video that is not in this browser (deleted, not synced yet) changes nothing
+    else
+      resolveSongBackground(change.bg).then((r) =>
+        r.css ? apply(r.css, r.mediaId) : setSongEditNotice("Hindi nailagay ang background — wala na ang file sa Media ng browser na ito."),
+      );
+  };
   // Library for the phones: song titles (Hymns + My Songs, no lyrics) + imported Bibles
   const [bibleList, setBibleList] = useState<BibleMeta[]>([]);
   useEffect(() => {
@@ -1205,9 +1246,10 @@ export const WorkflowCanvasSimulator: React.FC<WorkflowCanvasSimulatorProps> = (
         return src && { initial: src.initial, savesTo: src.savesTo, hasChords: src.hasChords };
       }),
       allBg: scheduleBg?.id ?? null,
+      globalStyle, // 2026-12-13: the phone's Itsura tab starts from it
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [remote.availability, remote.publish, liveState, logo, scheduleItems, currentScheduleItem?.id, selectedSlideIndex, scheduleBg?.id]);
+  }, [remote.availability, remote.publish, liveState, logo, scheduleItems, currentScheduleItem?.id, selectedSlideIndex, scheduleBg?.id, globalStyle]);
 
   // Keyboard shortcut simulation handler
   useEffect(() => {
@@ -1430,6 +1472,8 @@ export const WorkflowCanvasSimulator: React.FC<WorkflowCanvasSimulatorProps> = (
           slideEdit={slideEdit}
           setSlideEdit={setSlideEdit}
           saveSlideEdit={saveSlideEdit}
+          lookFor={lookFor}
+          saveItemLook={saveItemLook}
           songEditNotice={songEditNotice}
           schedListRef={schedListRef}
           layout={layout}
