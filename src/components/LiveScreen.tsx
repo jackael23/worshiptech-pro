@@ -62,8 +62,10 @@ function toFrames(s: LiveState, playVideo: boolean): { bg: BgFrame; content: Con
 const tail = (v?: string) => (v ? `${v.length}:${v.slice(-48)}` : "");
 // Dim / fit / blur are not in the key: changing them applies at once (no fade), so a video never restarts.
 const bgKey = (f: BgFrame) => [tail(f.background), f.videoId || ""].join("|");
+// 2026-12-31 (Mira): the text style (color / font / size…) is not in the content key either — it used to
+// crossfade, so when the browser held back the animation the old color could stay on the projector.
 const contentKey = (f: ContentFrame) =>
-  [f.mode, f.text, tail(f.image), f.textColor || "", f.hideContent ? 1 : 0, JSON.stringify(f.style ?? null), JSON.stringify(f.logo ?? null)].join("|");
+  [f.mode, f.text, tail(f.image), f.textColor || "", f.hideContent ? 1 : 0, JSON.stringify(f.logo ?? null)].join("|");
 
 const BgView: React.FC<{ frame: BgFrame }> = ({ frame }) => (
   <SlideScreen slide={null} background={frame.background} bgSettings={frame.bgSettings} bgVideoId={frame.videoId} layer="bg" />
@@ -93,21 +95,31 @@ const ContentView: React.FC<{ frame: ContentFrame; textScale: number }> = ({ fra
   </SlideScreen>
 );
 
-/** Keeps the last frame + the new one while the new one fades in (~320 ms). */
+/**
+ * Keeps the last frame + the new one while the new one fades in (~320 ms).
+ * 2026-12-31: the newest layer always shows the current frame, so what is not in the key applies at once;
+ * the layer fading out keeps the look it last had.
+ */
 function useCrossfade<F>(key: string, frame: F, fade: boolean) {
   const nextId = useRef(1);
   const [layers, setLayers] = useState<{ id: number; key: string; frame: F }[]>([{ id: 0, key, frame }]);
+  const last = useRef(frame); // the frame of the previous render
   useEffect(() => {
+    const old = last.current;
     setLayers((prev) => {
       const top = prev[prev.length - 1];
       if (top.key === key) return prev;
       const layer = { id: nextId.current++, key, frame };
-      return fade ? [top, layer] : [layer];
+      return fade ? [{ ...top, frame: old }, layer] : [layer];
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, fade]);
+  useEffect(() => {
+    last.current = frame; // after the effect above, which still needs the previous one
+  });
   const done = () => setLayers((prev) => prev.slice(-1));
-  return { layers, done };
+  const shown = layers.map((l, i) => (i < layers.length - 1 ? l : { ...l, frame: l.key === key ? frame : last.current }));
+  return { layers: shown, done };
 }
 
 /**
@@ -138,7 +150,7 @@ export const LiveMainScreen: React.FC<LiveMainScreenProps> = ({ liveState, opera
         const isNew = i === bg.layers.length - 1 && bg.layers.length > 1;
         return (
           <div key={`bg-${l.id}`} className={`absolute inset-0 ${isNew ? "animate-[wtp-fade_320ms_ease-out_both]" : ""}`} onAnimationEnd={isNew ? bg.done : undefined}>
-            <BgView frame={i === bg.layers.length - 1 ? { ...l.frame, bgSettings: bgFrame.bgSettings } : l.frame} />
+            <BgView frame={l.frame} />
           </div>
         );
       })}
