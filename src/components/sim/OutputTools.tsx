@@ -81,7 +81,7 @@ export const OutputTools: React.FC<OutputToolsProps> = ({
   >
     <div className="mb-2.5 flex items-center justify-between">
       <span className="text-sm font-semibold text-fg">{tool === "projector" ? "Projector output" : tool === "phone" ? "Phone remote" : tool === "theme" ? "Presentation themes" : "Text style"}</span>
-      <button onClick={() => setTool(null)} className="btn btn-ghost btn-icon h-7 w-7" aria-label="Isara">
+      <button onClick={() => setTool(null)} className="btn btn-ghost btn-icon h-7 w-7" aria-label="Close">
         <X className="h-4 w-4" />
       </button>
     </div>
@@ -89,12 +89,12 @@ export const OutputTools: React.FC<OutputToolsProps> = ({
     {tool === "projector" && (
       <div className="space-y-2">
         <div className="flex flex-wrap items-center gap-1.5">
-          <button onClick={() => handleOpenOutput(false)} className="btn btn-secondary" title="Buksan ang LIVE screen sa hiwalay na window (para sa projector)">
+          <button onClick={() => handleOpenOutput(false)} className="btn btn-secondary" title="Open the LIVE screen in a separate window (for the projector)">
             <MonitorUp className="h-3.5 w-3.5" />
             Open output window
           </button>
           {canUseSecondScreen() && (
-            <button onClick={() => handleOpenOutput(true)} className="btn btn-ghost" title="Chrome/Edge: ilagay agad sa second screen (hihingi ng permiso)">
+            <button onClick={() => handleOpenOutput(true)} className="btn btn-ghost" title="Chrome/Edge: put it right on the second screen (asks for permission)">
               <ScreenShare className="h-3.5 w-3.5" />
               On 2nd screen
             </button>
@@ -109,12 +109,12 @@ export const OutputTools: React.FC<OutputToolsProps> = ({
         <div className="space-y-1.5 border-t border-line pt-2">
           <div className="text-xs font-semibold text-fg">Stage screen (musicians · chords)</div>
           <div className="flex flex-wrap items-center gap-1.5">
-            <button onClick={() => handleOpenOutput(false, "stage")} className="btn btn-secondary" title="Lyrics na may chords + susunod na slide, para sa TV ng musicians" data-testid="open-stage">
+            <button onClick={() => handleOpenOutput(false, "stage")} className="btn btn-secondary" title="Lyrics with chords + next slide, for the musicians' TV" data-testid="open-stage">
               <Music2 className="h-3.5 w-3.5" />
               Open Stage screen
             </button>
             {canUseSecondScreen() && (
-              <button onClick={() => handleOpenOutput(true, "stage")} className="btn btn-ghost" title="Chrome/Edge: ilagay agad sa ibang screen (hihingi ng permiso)">
+              <button onClick={() => handleOpenOutput(true, "stage")} className="btn btn-ghost" title="Chrome/Edge: put it right on another screen (asks for permission)">
                 <ScreenShare className="h-3.5 w-3.5" />
                 On other screen
               </button>
@@ -124,7 +124,7 @@ export const OutputTools: React.FC<OutputToolsProps> = ({
             <span className={`h-1.5 w-1.5 rounded-full ${stageCount ? "bg-ok" : "bg-fg-subtle"}`} />
             {stageCount ? `Stage screen connected${stageCount > 1 ? ` (${stageCount})` : ""}` : "No Stage screen"}
           </p>
-          <p className="text-xs text-fg-subtle">Hindi nagba-black ang Stage screen kapag Black / Clear sa projector, para tuloy-tuloy ang musicians.</p>
+          <p className="text-xs text-fg-subtle">The Stage screen does not go black when you use Black / Clear on the projector, so the musicians can keep going.</p>
         </div>
 
         {/* 2026-11-08: laptop + projector + TV → choose which screen gets which window (remembered) */}
@@ -132,7 +132,7 @@ export const OutputTools: React.FC<OutputToolsProps> = ({
           <div className="space-y-1.5 border-t border-line pt-2">
             <button onClick={handleListScreens} className="btn btn-ghost" data-testid="pick-screens">
               <ScreenShare className="h-3.5 w-3.5" />
-              Piliin ang screen
+              Choose the screen
             </button>
             {screens && (
               <ul className="space-y-1">
@@ -142,7 +142,7 @@ export const OutputTools: React.FC<OutputToolsProps> = ({
                   return (
                     <li key={sc.key} className="flex flex-wrap items-center gap-1.5 rounded-md bg-surface-2 px-2 py-1.5 text-xs">
                       <span className="min-w-0 flex-1 truncate text-fg" title={sc.label}>
-                        {sc.label} <span className="text-fg-subtle">· {sc.width}×{sc.height}{sc.isCurrent ? " · ito" : ""}</span>
+                        {sc.label} <span className="text-fg-subtle">· {sc.width}×{sc.height}{sc.isCurrent ? " · this one" : ""}</span>
                       </span>
                       <button
                         onClick={() => handleOpenOutput(true, "main", sc.key).then(() => setScreens((s) => (s ? [...s] : s)))}
@@ -173,19 +173,19 @@ export const OutputTools: React.FC<OutputToolsProps> = ({
       <div className="space-y-2 text-xs text-fg-muted" data-testid="remote-locked">
         <p className="inline-flex items-center gap-1.5 font-semibold text-fg">
           <Lock className="h-3.5 w-3.5" />
-          Para sa Basic at Pro plan ang phone remote
+          The phone remote is for Basic and Pro plans
         </p>
-        <p>Kontrolin ang Live, schedule, Bible at alerts mula sa phone sa parehong WiFi. Libre pa rin ang songs, Bible at projection.</p>
+        <p>Control Live, the schedule, Bible, and alerts from a phone on the same WiFi. Songs, Bible, and projection are still free.</p>
         {auth.status === "user" ? (
           <>
-            <p className="notice-warn">Free ang plan ng account na <span className="break-all text-fg">{auth.name}</span>.</p>
+            <p className="notice-warn">This account is on the Free plan: <span className="break-all text-fg">{auth.name}</span>.</p>
             <button onClick={openAccount} className="btn btn-primary btn-sm" data-testid="remote-locked-plans">
-              Tingnan ang plans
+              See plans
             </button>
           </>
         ) : (
           <button onClick={openAccount} className="btn btn-primary btn-sm" data-testid="remote-locked-login">
-            Mag-login o gumawa ng account
+            Log in or create an account
           </button>
         )}
       </div>
@@ -200,8 +200,8 @@ export const OutputTools: React.FC<OutputToolsProps> = ({
 
         {remote.availability === "ready" && !remote.active && (
           <div role="status" className="notice-warn space-y-1.5">
-            <p>Ibang Simulator tab ang sinusunod ng phone ngayon, kaya iba ang schedule na nakikita roon.</p>
-            <button onClick={() => remote.takeOver()} className="btn btn-sm">Gamitin ang tab na ito</button>
+            <p>The phone is following another Simulator tab right now, so it shows a different schedule.</p>
+            <button onClick={() => remote.takeOver()} className="btn btn-sm">Use this tab</button>
           </div>
         )}
         {remote.availability === "ready" && remote.mode === "lan" ? (
@@ -213,7 +213,7 @@ export const OutputTools: React.FC<OutputToolsProps> = ({
                   {remote.pin}
                 </div>
               </div>
-              <button onClick={() => remote.newPin()} className="btn btn-ghost btn-sm" title="Bagong PIN — mala-logout ang lahat ng phone">
+              <button onClick={() => remote.newPin()} className="btn btn-ghost btn-sm" title="New PIN — logs out all phones">
                 <RefreshCw className="h-3.5 w-3.5" />
                 New PIN
               </button>
@@ -221,8 +221,7 @@ export const OutputTools: React.FC<OutputToolsProps> = ({
             {/* 2026-12-09 (Mira): QR code (PIN included) + the address list — see RemoteQr.tsx */}
             <RemoteLinks urls={remote.urls} pin={remote.pin} />
             <p>
-              Hindi bumubukas sa phone? Sa Windows, payagan ang <span className="text-fg">Node.js</span> sa <span className="text-fg">Private network</span> (Windows
-              Firewall), at dapat "Private" ang WiFi network ng laptop.
+              Doesn't open on the phone? On Windows, allow <span className="text-fg">Node.js</span> on <span className="text-fg">Private network</span> (Windows Firewall), and the laptop's WiFi network must be set to "Private".
             </p>
           </div>
         ) : remote.availability === "ready" && remote.mode === "cloud" ? (
@@ -235,13 +234,13 @@ export const OutputTools: React.FC<OutputToolsProps> = ({
                   {formatCode(remote.code)}
                 </div>
               </div>
-              <button onClick={() => remote.newPin()} className="btn btn-ghost btn-sm" title="Bagong code — mala-logout ang lahat ng phone" data-testid="remote-new-code">
+              <button onClick={() => remote.newPin()} className="btn btn-ghost btn-sm" title="New code — logs out all phones" data-testid="remote-new-code">
                 <RefreshCw className="h-3.5 w-3.5" />
-                Bagong code
+                New code
               </button>
             </div>
             <div>
-              <div className="mb-1">Buksan sa phone (kahit mobile data, hindi kailangan ng parehong WiFi):</div>
+              <div className="mb-1">Open on the phone (mobile data works too, no need for the same WiFi):</div>
               <div className="flex items-start gap-1.5">
                 <div className="min-w-0 flex-1 select-all break-all rounded bg-surface px-2 py-1 font-mono text-sm text-fg" data-testid="remote-link">
                   {remote.link}
@@ -249,26 +248,25 @@ export const OutputTools: React.FC<OutputToolsProps> = ({
                 <button
                   onClick={() => void navigator.clipboard?.writeText(remote.link).catch(() => {})}
                   className="btn btn-ghost btn-icon btn-sm shrink-0"
-                  title="Kopyahin ang link"
-                  aria-label="Kopyahin ang link"
+                  title="Copy the link"
+                  aria-label="Copy the link"
                 >
                   <Copy className="h-3.5 w-3.5" />
                 </button>
               </div>
               <p className="mt-1">
-                O buksan ang <span className="font-mono text-fg">{location.host}/?remote</span> at i-type ang code.
+                Or open <span className="font-mono text-fg">{location.host}/?remote</span> and type the code.
               </p>
             </div>
-            <p>Online ito, kaya kailangan ng internet sa laptop at sa phone. Walang internet? Gamitin ang npm start (parehong WiFi, may PIN).</p>
+            <p>This works online, so both the laptop and the phone need internet. No internet? Use npm start (same WiFi, with a PIN).</p>
             <button onClick={() => void remote.stopCloud()} className="btn btn-ghost btn-sm" data-testid="remote-cloud-stop">
-              I-off ang online remote
+              Turn off online remote
             </button>
           </div>
         ) : remote.availability === "cloud-off" ? (
           <div className="space-y-2" data-testid="remote-cloud-off">
             <p>
-              Walang local server dito (live site), kaya <span className="text-fg">online</span> ang phone remote: dadaan sa internet, at gagana kahit hindi parehong WiFi
-              ang phone at laptop.
+              There is no local server here (live site), so it works <span className="text-fg">online</span> — the phone remote goes through the internet, and works even if the phone and laptop are not on the same WiFi.
             </p>
             {remote.cloudError && (
               <p role="alert" className="notice-warn">
@@ -276,17 +274,17 @@ export const OutputTools: React.FC<OutputToolsProps> = ({
               </p>
             )}
             <button onClick={() => remote.startCloud()} className="btn btn-primary btn-sm" data-testid="remote-cloud-start">
-              I-on ang online remote
+              Turn on online remote
             </button>
           </div>
         ) : remote.availability === "not-local" ? (
-          <p className="notice-warn">Para makita ang PIN, buksan ang app sa laptop gamit ang http://localhost:3000.</p>
+          <p className="notice-warn">To see the PIN, open the app on the laptop at http://localhost:3000.</p>
         ) : remote.availability === "checking" ? (
-          <p>Sinusuri…</p>
+          <p>Checking…</p>
         ) : (
           <p className="notice-warn">
-            Gumagana lang ang phone remote kapag naka-run ang app sa laptop (<span className="font-mono">npm run dev</span> o{" "}
-            <span className="font-mono">npm start</span>), hindi sa web.app na version.
+            The phone remote only works when the app is running on the laptop (<span className="font-mono">npm run dev</span> or{" "}
+            <span className="font-mono">npm start</span>), not on the web.app version.
           </p>
         )}
       </div>
@@ -298,7 +296,7 @@ export const OutputTools: React.FC<OutputToolsProps> = ({
           <div className="w-40 shrink-0 overflow-hidden rounded ring-1 ring-live/50" data-testid="theme-live-mini">
             <LiveMainScreen liveState={shownLive} fade={false} playVideo={false} />
           </div>
-          <p className="text-xs text-fg-subtle">Live ngayon — makikita mo agad dito kapag ang item na naka-live ang pinalitan.</p>
+          <p className="text-xs text-fg-subtle">Live now — you will see it here right away when you change the item that is live.</p>
         </div>
         <ThemePicker
           store={themeStore}
@@ -320,11 +318,11 @@ export const OutputTools: React.FC<OutputToolsProps> = ({
         <div className="w-40 shrink-0 overflow-hidden rounded ring-1 ring-live/50" data-testid="style-live-mini">
           <LiveMainScreen liveState={shownLive} fade={false} playVideo={false} />
         </div>
-        <p className="text-xs text-fg-subtle">Live ngayon — dito mo makikita agad ang binabago mo.</p>
+        <p className="text-xs text-fg-subtle">Live now — your changes show here right away.</p>
       </div>
-        <div className="seg grid w-full grid-cols-2" role="tablist" aria-label="Saan i-apply">
+        <div className="seg grid w-full grid-cols-2" role="tablist" aria-label="Apply to">
           <button role="tab" aria-selected={styleTarget === "global"} onClick={() => setStyleTarget("global")} className="seg-item">
-            Global (lahat)
+            Global (all)
           </button>
           <button
             role="tab"
@@ -333,31 +331,31 @@ export const OutputTools: React.FC<OutputToolsProps> = ({
             className="seg-item min-w-0"
             title={currentScheduleItem ? cleanTitle(currentScheduleItem.title) : ""}
           >
-            <span className="truncate">Itong item{currentScheduleItem ? `: ${cleanTitle(currentScheduleItem.title)}` : ""}</span>
+            <span className="truncate">This item{currentScheduleItem ? `: ${cleanTitle(currentScheduleItem.title)}` : ""}</span>
           </button>
         </div>
         {styleTarget === "global" ? (
           <>
-            <p className="text-xs text-fg-subtle">Para sa lahat ng slide, maliban sa item na may sariling style.</p>
+            <p className="text-xs text-fg-subtle">For all slides, except items with their own style.</p>
             <TextStyleEditor value={globalStyle} onChange={handleGlobalStyle} fitNote={fitNote} />
           </>
         ) : !currentScheduleItem ? (
-          <p className="text-xs text-fg-subtle">Pumili muna ng item sa Schedule.</p>
+          <p className="text-xs text-fg-subtle">Choose an item in the Schedule first.</p>
         ) : currentScheduleItem.textStyle ? (
           <>
             <div className="flex items-center justify-between gap-2">
-              <p className="text-xs text-fg-subtle">Sariling style ng item na ito lang.</p>
+              <p className="text-xs text-fg-subtle">This item's own style only.</p>
               <button onClick={() => handleItemStyle(currentScheduleItem.id, null)} className="btn btn-ghost btn-sm">
-                Ibalik sa global
+                Back to global
               </button>
             </div>
             <TextStyleEditor value={currentScheduleItem.textStyle} onChange={(next) => handleItemStyle(currentScheduleItem.id, next)} fitNote={fitNote} />
           </>
         ) : (
           <div className="space-y-2">
-            <p className="text-xs text-fg-subtle">Ginagamit ng item na ito ang global na style.</p>
+            <p className="text-xs text-fg-subtle">This item uses the global style.</p>
             <button onClick={() => handleItemStyle(currentScheduleItem.id, { ...globalStyle })} className="btn btn-secondary">
-              Gumawa ng sariling style para sa item na ito
+              Create a separate style for this item
             </button>
           </div>
         )}

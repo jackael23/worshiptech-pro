@@ -33,12 +33,12 @@ export const ResizeHandle: React.FC<Props> = ({ axis, label, valueNow, onStart, 
     <div
       role="separator"
       aria-orientation={axis === "x" ? "vertical" : "horizontal"}
-      aria-label={`${label} — i-drag o arrow keys; double-click = default`}
+      aria-label={`${label} — drag or arrow keys; double-click = default`}
       aria-valuenow={valueNow !== undefined ? Math.round(valueNow) : undefined}
       aria-valuemin={0}
       aria-valuemax={100}
       tabIndex={0}
-      title={`${label} (i-drag · double-click = default)`}
+      title={`${label} (drag · double-click = default)`}
       data-testid={testId}
       style={style}
       className={`group absolute z-20 hidden touch-none select-none lg:block focus-visible:outline-none ${

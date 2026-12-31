@@ -72,28 +72,28 @@ export const MediaLibrary: React.FC<Props> = ({ searchQuery, item, itemCount = 0
         else skippedImg++;
         continue;
       }
-      setBusy(`Pinoproseso ${i + 1}/${files.length}${video ? " (video — sandali lang)" : ""}…`);
+      setBusy(`Processing ${i + 1}/${files.length}${video ? " (video — one moment)" : ""}…`);
       try {
         await (video ? addVideoFile(f) : addImageFile(f));
         if (video) roomVid--;
         else roomImg--;
         added++;
       } catch (err: any) {
-        errors.push(err?.message || `"${f.name}": hindi nabasa.`);
+        errors.push(err?.message || `"${f.name}": could not be read.`);
       }
     }
-    if (skippedImg) errors.push(`${skippedImg} larawan ang hindi naidagdag (max ${MEDIA_LIMITS.MAX_IMAGES}). Mag-delete muna.`);
-    if (skippedVid) errors.push(`${skippedVid} video ang hindi naidagdag (max ${MEDIA_LIMITS.MAX_VIDEOS}). Mag-delete muna.`);
+    if (skippedImg) errors.push(`${skippedImg} pictures were not added (max ${MEDIA_LIMITS.MAX_IMAGES}). Delete some first.`);
+    if (skippedVid) errors.push(`${skippedVid} videos were not added (max ${MEDIA_LIMITS.MAX_VIDEOS}). Delete some first.`);
     setBusy(null);
     await refresh();
-    setNotice(errors.length ? { text: `${added ? `${added} naidagdag. ` : ""}${errors.join(" ")}`, tone: "warn" } : { text: `${added} ang naidagdag.`, tone: "ok" });
+    setNotice(errors.length ? { text: `${added ? `${added} added. ` : ""}${errors.join(" ")}`, tone: "warn" } : { text: `${added} added.`, tone: "ok" });
   };
 
   const handleDelete = async (id: string) => {
     try {
       await deleteMedia(id);
     } catch {
-      setNotice({ text: "Hindi ma-delete. Subukan ulit.", tone: "warn" });
+      setNotice({ text: "Could not delete. Please try again.", tone: "warn" });
     }
     setConfirmDelete(null);
     await refresh();
@@ -102,10 +102,10 @@ export const MediaLibrary: React.FC<Props> = ({ searchQuery, item, itemCount = 0
   // 2026-11-05: the picture / poster is read from the database only when it is used.
   const handleUse = async (m: MediaItem) => {
     if (!canApply) return;
-    setBusy("Inilalagay ang background…");
+    setBusy("Applying the background…");
     const css = await backgroundCss(m.id);
     setBusy(null);
-    if (!css) return setNotice({ text: `Hindi pa buo ang "${m.name}" sa browser na ito (nagsi-sync pa?). Subukan ulit mamaya.`, tone: "warn" });
+    if (!css) return setNotice({ text: `Not complete yet: "${m.name}" in this browser (still syncing?). Try again later.`, tone: "warn" });
     onApply(css, m.id, scope);
   };
 
@@ -116,7 +116,7 @@ export const MediaLibrary: React.FC<Props> = ({ searchQuery, item, itemCount = 0
   const st = (all ? allBg?.bgSettings : item?.bgSettings) || DEFAULT_BG_SETTINGS;
   const set = (patch: Partial<BackgroundSettings>) => onSettings({ ...st, ...patch }, scope);
   const itemName = item ? item.title.replace(/^\d+\.\s*/, "") : "";
-  const targetName = all ? "buong schedule" : itemName;
+  const targetName = all ? "whole schedule" : itemName;
 
   return (
     <div className="space-y-3">
@@ -143,37 +143,37 @@ export const MediaLibrary: React.FC<Props> = ({ searchQuery, item, itemCount = 0
       {!persistent && (
         <p className="notice-warn flex gap-1.5 text-xs">
           <AlertTriangle className="h-4 w-4 shrink-0" />
-          Hindi makapag-save sa browser na ito (private mode?). Hindi magagamit ang mga upload.
+          This browser cannot save (private mode?). Uploads will not be available.
         </p>
       )}
       <CouchSyncPanel />
 
       {/* target item + settings */}
-      <div className="space-y-2.5 rounded-lg border border-line bg-surface-2 p-2.5" aria-label="Background ng item">
+      <div className="space-y-2.5 rounded-lg border border-line bg-surface-2 p-2.5" aria-label="Item background">
         {/* 2026-11-17: one item, or every item (now + added later) */}
-        <div className="seg grid grid-cols-2" role="group" aria-label="Para saan ang background">
+        <div className="seg grid grid-cols-2" role="group" aria-label="Use the background for">
           <button onClick={() => setScope("item")} aria-pressed={!all} className="seg-item" data-testid="bg-scope-item">
-            Itong item
+            This item
           </button>
-          <button onClick={() => setScope("all")} aria-pressed={all} className="seg-item" title="Lahat ng item ngayon, pati ang mga idadagdag pa" data-testid="bg-scope-all">
-            Buong schedule
+          <button onClick={() => setScope("all")} aria-pressed={all} className="seg-item" title="All items now, and any added later" data-testid="bg-scope-all">
+            Whole schedule
           </button>
         </div>
         <div className="flex items-center justify-between gap-2 text-xs">
-          <span className="min-w-0 truncate text-fg-muted" data-testid="bg-target" title={all ? "Lahat ng item sa schedule ngayon, pati ang mga idadagdag pa" : undefined}>
-            Para sa:{" "}
+          <span className="min-w-0 truncate text-fg-muted" data-testid="bg-target" title={all ? "All items in the schedule now, and any added later" : undefined}>
+            For:{" "}
             <span className="font-medium text-fg">
-              {all ? `Lahat ng ${itemCount} item + mga bago` : itemName || "— pumili ng item sa Schedule —"}
+              {all ? `All ${itemCount} items + new ones` : itemName || "— choose an item in the Schedule —"}
             </span>
           </span>
           {(all ? itemCount > 0 || !!allBg : !!item && !!current) && (
             <button
               onClick={() => onApply(null, undefined, scope)}
               className="btn btn-ghost btn-sm shrink-0"
-              title={all ? "Alisin ang background ng lahat ng item" : "Default na background na lang"}
+              title={all ? "Remove the background from all items" : "Go back to the default background"}
               data-testid="bg-remove"
             >
-              <X className="h-3.5 w-3.5" /> Alisin
+              <X className="h-3.5 w-3.5" /> Remove
             </button>
           )}
         </div>
@@ -192,10 +192,10 @@ export const MediaLibrary: React.FC<Props> = ({ searchQuery, item, itemCount = 0
           <span className="text-right font-mono tabular-nums text-fg">{st.blur}</span>
           <span className="eyebrow">Fit</span>
           <div className="seg col-span-2 grid grid-cols-2" role="group" aria-label="Fit">
-            <button onClick={() => set({ fit: "cover" })} disabled={!canApply} aria-pressed={st.fit === "cover"} className="seg-item" title="Puno ang screen (puwedeng maputol ang gilid)">
+            <button onClick={() => set({ fit: "cover" })} disabled={!canApply} aria-pressed={st.fit === "cover"} className="seg-item" title="Fills the screen (edges may be cut off)">
               Fill
             </button>
-            <button onClick={() => set({ fit: "contain" })} disabled={!canApply} aria-pressed={st.fit === "contain"} className="seg-item" title="Buong larawan (may itim sa gilid)">
+            <button onClick={() => set({ fit: "contain" })} disabled={!canApply} aria-pressed={st.fit === "contain"} className="seg-item" title="Whole picture (may have black edges)">
               Fit
             </button>
           </div>
@@ -205,14 +205,14 @@ export const MediaLibrary: React.FC<Props> = ({ searchQuery, item, itemCount = 0
       {/* uploads */}
       <div>
         <div className="eyebrow mb-1.5">
-          Mga upload <span className="font-mono font-normal normal-case tracking-normal">{images.length}</span>
+          Uploads <span className="font-mono font-normal normal-case tracking-normal">{images.length}</span>
         </div>
         {images.length === 0 ? (
           <p className="rounded-lg border border-dashed border-line-strong p-3 text-xs text-fg-subtle">
-            Wala pang larawan o video. Pindutin ang <strong>Upload images / video</strong>. Naka-save sa browser na ito, at sa CouchDB kapag naka-login.
+            No pictures or videos yet. Press <strong>Upload images / video</strong>. Saved in this browser, and in CouchDB when logged in.
           </p>
         ) : shownImages.length === 0 ? (
-          <p className="p-1 text-xs text-fg-subtle">Walang tugma sa "{searchQuery}".</p>
+          <p className="p-1 text-xs text-fg-subtle">Nothing matches "{searchQuery}".</p>
         ) : (
           <div className="grid grid-cols-2 gap-2">
             {shownImages.map((m) => {
@@ -223,13 +223,13 @@ export const MediaLibrary: React.FC<Props> = ({ searchQuery, item, itemCount = 0
                     onClick={() => void handleUse(m)}
                     disabled={!canApply}
                     className="block w-full text-left disabled:cursor-not-allowed"
-                    title={canApply ? `Gawing background ng ${all ? targetName : `"${itemName}"`}` : "Pumili muna ng item sa Schedule"}
+                    title={canApply ? `Use as background for ${all ? targetName : `"${itemName}"`}` : "Choose an item in the Schedule first"}
                     aria-label={`Background: ${m.name}${m.kind === "video" ? " (video)" : ""}`}
                     aria-pressed={selected}
                     data-media-kind={m.kind}
                   >
                     <div className="relative aspect-video overflow-hidden bg-black">
-                      {m.thumbUrl ? <img src={m.thumbUrl} alt="" className="h-full w-full object-cover" draggable={false} /> : <div className="grid h-full place-items-center text-xs text-zinc-500">nagsi-sync…</div>}
+                      {m.thumbUrl ? <img src={m.thumbUrl} alt="" className="h-full w-full object-cover" draggable={false} /> : <div className="grid h-full place-items-center text-xs text-zinc-500">syncing…</div>}
                       {m.kind === "video" && (
                         <span className="absolute bottom-1 left-1 inline-flex items-center gap-0.5 rounded bg-black/70 px-1 py-0.5 font-mono text-[11px] text-white">
                           <Play className="h-2.5 w-2.5 fill-current" />
@@ -273,7 +273,7 @@ export const MediaLibrary: React.FC<Props> = ({ searchQuery, item, itemCount = 0
       {/* built-in */}
       {shownSamples.length > 0 && (
         <div>
-          <div className="eyebrow mb-1.5">Kasama sa app (offline)</div>
+          <div className="eyebrow mb-1.5">Built-in (offline)</div>
           <div className="grid grid-cols-3 gap-2">
             {shownSamples.map((b) => {
               const selected = all ? allBg?.id === b.id : current === b.css;

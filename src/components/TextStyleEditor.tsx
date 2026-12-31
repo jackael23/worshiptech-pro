@@ -65,7 +65,7 @@ export const TextStyleEditor: React.FC<Props> = ({ value, onChange, fitNote }) =
               {f.name}
             </option>
           ))}
-          <option value={CUSTOM}>Iba pa (i-type ang pangalan)…</option>
+          <option value={CUSTOM}>Other (type the name)…</option>
         </select>
         {customMode && (
           <div className="mt-1.5 flex gap-1.5">
@@ -75,19 +75,19 @@ export const TextStyleEditor: React.FC<Props> = ({ value, onChange, fitNote }) =
               onKeyDown={(e) => e.key === "Enter" && applyCustom()}
               onBlur={applyCustom}
               maxLength={60}
-              placeholder="hal. Montserrat"
-              aria-label="Pangalan ng font"
+              placeholder="e.g. Montserrat"
+              aria-label="Font name"
               className="input h-9 flex-1 text-sm"
             />
             <button onClick={applyCustom} className="btn btn-secondary h-9">
-              Gamitin
+              Use
             </button>
           </div>
         )}
         {fontMissing && (
           <p className="notice-warn mt-1.5 flex items-start gap-1.5 text-xs" role="status">
             <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-            Mukhang wala ang "{value.fontFamily}" sa PC na ito, kaya default na font ang lalabas. I-install muna ang font, o pumili ng iba.
+            It looks like "{value.fontFamily}" is not on this PC, so the default font will show. Install the font first, or choose another one.
           </p>
         )}
       </div>
@@ -103,7 +103,7 @@ export const TextStyleEditor: React.FC<Props> = ({ value, onChange, fitNote }) =
           </span>
         </div>
         <div className="flex items-center gap-1.5">
-          <button onClick={() => stepScale(-0.05)} disabled={value.scale <= SCALE_MIN} className="btn btn-secondary btn-icon touch-44 lg:min-h-0 lg:min-w-0" aria-label="Liitan">
+          <button onClick={() => stepScale(-0.05)} disabled={value.scale <= SCALE_MIN} className="btn btn-secondary btn-icon touch-44 lg:min-h-0 lg:min-w-0" aria-label="Smaller">
             <Minus className="h-3.5 w-3.5" />
           </button>
           <input
@@ -116,11 +116,11 @@ export const TextStyleEditor: React.FC<Props> = ({ value, onChange, fitNote }) =
             onChange={(e) => set({ scale: Number(e.target.value) / 100 })}
             className="h-9 flex-1 accent-[var(--c-accent)]"
           />
-          <button onClick={() => stepScale(0.05)} disabled={value.scale >= SCALE_MAX} className="btn btn-secondary btn-icon touch-44 lg:min-h-0 lg:min-w-0" aria-label="Laki">
+          <button onClick={() => stepScale(0.05)} disabled={value.scale >= SCALE_MAX} className="btn btn-secondary btn-icon touch-44 lg:min-h-0 lg:min-w-0" aria-label="Bigger">
             <Plus className="h-3.5 w-3.5" />
           </button>
         </div>
-        <p className="mt-1 text-xs text-fg-subtle">Auto-fit pa rin: kusang lumiliit kapag hindi kasya sa screen.</p>
+        <p className="mt-1 text-xs text-fg-subtle">Auto-fit still applies: text shrinks by itself when it does not fit the screen.</p>
         {fitNote && (
           <p className={`mt-1 flex items-start gap-1.5 text-xs ${fitNote.warn ? "notice-warn" : "text-fg-muted"}`} role="status" data-testid="ts-fit-note">
             {fitNote.warn && <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />}
@@ -132,10 +132,10 @@ export const TextStyleEditor: React.FC<Props> = ({ value, onChange, fitNote }) =
           onClick={() => set({ uniformSize: !value.uniformSize })}
           aria-pressed={!!value.uniformSize}
           className={`${toggle(!!value.uniformSize)} mt-2 w-full justify-start`}
-          title="Iisang laki ng text sa lahat ng slide ng item (ang laking kasya sa pinakamahabang slide)"
+          title="One text size for all slides of the item (the size that fits the longest slide)"
           data-testid="ts-uniform"
         >
-          <Rows3 className="h-3.5 w-3.5" /> Pare-parehong laki sa lahat ng slide
+          <Rows3 className="h-3.5 w-3.5" /> Same size on all slides
         </button>
       </div>
 
@@ -147,10 +147,10 @@ export const TextStyleEditor: React.FC<Props> = ({ value, onChange, fitNote }) =
         <button onClick={() => set({ italic: !value.italic })} aria-pressed={value.italic} className={toggle(value.italic)} title="Italic">
           <Italic className="h-3.5 w-3.5" /> Italic
         </button>
-        <button onClick={() => set({ outline: !value.outline })} aria-pressed={value.outline} className={toggle(value.outline)} title="Itim na outline sa paligid ng letra">
+        <button onClick={() => set({ outline: !value.outline })} aria-pressed={value.outline} className={toggle(value.outline)} title="Black outline around the letters">
           Outline
         </button>
-        <button onClick={() => set({ shadow: !value.shadow })} aria-pressed={value.shadow} className={toggle(value.shadow)} title="Anino sa ilalim ng text">
+        <button onClick={() => set({ shadow: !value.shadow })} aria-pressed={value.shadow} className={toggle(value.shadow)} title="Shadow under the text">
           Shadow
         </button>
       </div>
@@ -158,7 +158,7 @@ export const TextStyleEditor: React.FC<Props> = ({ value, onChange, fitNote }) =
       {/* color */}
       <div className="flex items-center gap-2">
         <label htmlFor="ts-color" className="eyebrow">
-          Kulay
+          Color
         </label>
         <input
           id="ts-color"
@@ -167,7 +167,7 @@ export const TextStyleEditor: React.FC<Props> = ({ value, onChange, fitNote }) =
           onChange={(e) => set({ color: e.target.value })}
           className="h-9 w-12 cursor-pointer rounded border border-line bg-surface p-0.5"
         />
-        <button onClick={() => set({ color: null })} aria-pressed={value.color === null} className={toggle(value.color === null)} title="Puti (o kulay ng PowerPoint slide)">
+        <button onClick={() => set({ color: null })} aria-pressed={value.color === null} className={toggle(value.color === null)} title="White (or the PowerPoint slide's color)">
           Auto
         </button>
       </div>
@@ -175,13 +175,13 @@ export const TextStyleEditor: React.FC<Props> = ({ value, onChange, fitNote }) =
       {/* alignment */}
       <div className="grid grid-cols-2 gap-2">
         <div>
-          <div className="eyebrow mb-1">Pahalang</div>
+          <div className="eyebrow mb-1">Horizontal</div>
           <div className="seg grid grid-cols-3" role="group" aria-label="Horizontal alignment">
             {(
               [
-                ["left", AlignLeft, "Kaliwa"],
-                ["center", AlignCenter, "Gitna"],
-                ["right", AlignRight, "Kanan"],
+                ["left", AlignLeft, "Left"],
+                ["center", AlignCenter, "Center"],
+                ["right", AlignRight, "Right"],
               ] as const
             ).map(([id, Icon, label]) => (
               <button key={id} onClick={() => set({ align: id })} aria-pressed={value.align === id} aria-label={label} title={label} className="seg-item h-8 touch-44 lg:min-h-0">
@@ -191,13 +191,13 @@ export const TextStyleEditor: React.FC<Props> = ({ value, onChange, fitNote }) =
           </div>
         </div>
         <div>
-          <div className="eyebrow mb-1">Patayo</div>
+          <div className="eyebrow mb-1">Vertical</div>
           <div className="seg grid grid-cols-3" role="group" aria-label="Vertical alignment">
             {(
               [
-                ["top", "Taas"],
-                ["middle", "Gitna"],
-                ["bottom", "Baba"],
+                ["top", "Top"],
+                ["middle", "Center"],
+                ["bottom", "Bottom"],
               ] as const
             ).map(([id, label]) => (
               <button key={id} onClick={() => set({ valign: id })} aria-pressed={value.valign === id} className="seg-item h-8 px-1 text-xs touch-44 lg:min-h-0">
@@ -210,7 +210,7 @@ export const TextStyleEditor: React.FC<Props> = ({ value, onChange, fitNote }) =
 
       <button onClick={() => onChange({ ...DEFAULT_TEXT_STYLE })} className="btn btn-ghost btn-sm">
         <RotateCcw className="h-3.5 w-3.5" />
-        Ibalik sa default
+        Reset to default
       </button>
     </div>
   );

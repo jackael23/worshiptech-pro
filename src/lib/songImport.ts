@@ -217,13 +217,13 @@ export function parseSongFileForBulk(fileName: string, text: string): BulkSong[]
   ];
   if (ext === ".txt" && !/^\s*CCLI\b(?!.*licen[cs]e)/im.test(text)) {
     const { songs } = parseBulkText(text, baseName);
-    if (songs.length === 0) return asError("Walang laman ang file.");
+    if (songs.length === 0) return asError("The file is empty.");
     return songs.map((s) => ({ ...s, source: fileName }));
   }
   const { song, error } = parseSongFile(fileName, text);
-  if (!song) return asError((error || "Hindi mabasa.").replace(`${fileName}: `, ""));
+  if (!song) return asError((error || "Could not be read.").replace(`${fileName}: `, ""));
   const slideCount = parseLyrics(song.lyrics).length;
-  return [{ line: 1, draft: song, slideCount, source: fileName, error: slideCount ? undefined : "Walang lyrics." }];
+  return [{ line: 1, draft: song, slideCount, source: fileName, error: slideCount ? undefined : "No lyrics." }];
 }
 
 /** Picks the parser by file extension. */
@@ -233,6 +233,6 @@ export function parseSongFile(fileName: string, text: string): { song?: SongDraf
   if (ext === ".txt") song = parseSongSelectTxt(text);
   else if (ext === ".usr" || ext === ".bin") song = parseSongSelectUsr(text);
   else if ([".cho", ".chordpro", ".chopro", ".pro", ".crd"].includes(ext)) song = parseChordPro(text);
-  else return { error: `${fileName}: hindi suportadong file type.` };
-  return song ? { song } : { error: `${fileName}: walang mabasang title o lyrics.` };
+  else return { error: `${fileName}: file type not supported.` };
+  return song ? { song } : { error: `${fileName}: no readable title or lyrics.` };
 }

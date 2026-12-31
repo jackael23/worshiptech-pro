@@ -66,23 +66,23 @@ export const PresentationLibrary: React.FC<PresentationLibraryProps> = ({ search
   /** Saves one deck. Returns what to tell the user (never throws). */
   const store = async (deck: Deck, count: number): Promise<{ ok: boolean; text: string; warn: string[] }> => {
     if (count >= PRESENTATION_LIMITS.MAX_PRESENTATIONS) {
-      return { ok: false, text: `Puno na (max ${PRESENTATION_LIMITS.MAX_PRESENTATIONS} presentation). Mag-delete muna.`, warn: [] };
+      return { ok: false, text: `Full (max ${PRESENTATION_LIMITS.MAX_PRESENTATIONS} presentations). Delete some first.`, warn: [] };
     }
     const p: StoredPresentation = { id: newPresentationId(), name: deck.name, kind: deck.kind, slides: deck.slides, createdAt: new Date().toISOString() };
     const saved = await savePresentation(p);
     const warn = [...deck.warnings];
-    if (!saved) warn.push("Hindi na-save sa browser (puno o private mode) — mawawala ito pag-reload.");
+    if (!saved) warn.push("Not saved in the browser (full or private mode) — this will be lost on reload.");
     return { ok: true, text: `"${p.name}" (${p.slides.length} slides)`, warn };
   };
 
   /** 2026-11-14: one message for all files of an import (before, each file overwrote the last one's). */
   const summarize = (added: { text: string; warn: string[] }[], failed: string[]) => {
     const parts: string[] = [];
-    if (added.length === 1) parts.push(`Naidagdag ang ${added[0].text}.`);
-    else if (added.length > 1) parts.push(`Naidagdag ang ${added.length} presentation: ${added.map((a) => a.text).join(", ")}.`);
-    if (failed.length) parts.push(`Hindi nabasa (${failed.length}): ${failed.map((f) => f.replace(/\.+$/, "")).join("; ")}.`);
+    if (added.length === 1) parts.push(`Added ${added[0].text}.`);
+    else if (added.length > 1) parts.push(`Added ${added.length} presentation: ${added.map((a) => a.text).join(", ")}.`);
+    if (failed.length) parts.push(`Could not read (${failed.length}): ${failed.map((f) => f.replace(/\.+$/, "")).join("; ")}.`);
     const warns = added.flatMap((a) => (added.length > 1 ? a.warn.map((w) => `${a.text.split('" (')[0]}": ${w}`) : a.warn));
-    if (warns.length) parts.push(warns.slice(0, 4).join(" ") + (warns.length > 4 ? ` (+${warns.length - 4} pa)` : ""));
+    if (warns.length) parts.push(warns.slice(0, 4).join(" ") + (warns.length > 4 ? ` (+${warns.length - 4} more)` : ""));
     setNotice({ text: parts.join(" "), tone: failed.length || warns.length ? "warn" : "ok" });
   };
 
@@ -95,7 +95,7 @@ export const PresentationLibrary: React.FC<PresentationLibraryProps> = ({ search
     const failed: string[] = [];
     let count = items.length;
     for (const [i, f] of files.entries()) {
-      setBusy(`Binabasa ang ${f.name}…${files.length > 1 ? ` (${i + 1}/${files.length})` : ""}`);
+      setBusy(`Reading ${f.name}…${files.length > 1 ? ` (${i + 1}/${files.length})` : ""}`);
       try {
         const r = await store(await (await loadPptx()).readPptx(f, f.name), count);
         if (r.ok) {
@@ -103,7 +103,7 @@ export const PresentationLibrary: React.FC<PresentationLibraryProps> = ({ search
           count++;
         } else failed.push(`${f.name} – ${r.text}`);
       } catch (err: any) {
-        failed.push(`${f.name} – ${err?.message || "hindi nabasa."}`);
+        failed.push(`${f.name} – ${err?.message || "could not be read."}`);
       }
     }
     await refresh();
@@ -115,18 +115,18 @@ export const PresentationLibrary: React.FC<PresentationLibraryProps> = ({ search
     const files = Array.from(e.target.files || []);
     e.target.value = "";
     if (files.length === 0) return;
-    const suggested = `Mga larawan (${files.length}) — ${new Date().toLocaleDateString()}`;
-    const name = window.prompt("Pangalan ng presentation:", suggested);
+    const suggested = `Pictures (${files.length}) — ${new Date().toLocaleDateString()}`;
+    const name = window.prompt("Presentation name:", suggested);
     if (name === null) return; // cancelled
     setNotice(null);
-    setBusy(`Binabasa ang ${files.length} larawan…`);
+    setBusy(`Reading ${files.length} pictures…`);
     try {
       const r = await store(await (await loadPptx()).readImageSlides(files, name.trim() || suggested), items.length);
       await refresh();
       if (r.ok) summarize([r], []);
       else setNotice({ text: r.text, tone: "warn" });
     } catch (err: any) {
-      setNotice({ text: err?.message || "Hindi nabasa ang mga larawan.", tone: "warn" });
+      setNotice({ text: err?.message || "The pictures could not be read.", tone: "warn" });
     }
     setBusy(null);
   };
@@ -135,7 +135,7 @@ export const PresentationLibrary: React.FC<PresentationLibraryProps> = ({ search
   const withSlides = async (meta: PresentationMeta, use: (p: StoredPresentation) => void) => {
     const full = await loadPresentation(meta.id);
     if (full) use(full);
-    else setNotice({ text: `Hindi mabuksan ang "${meta.name}" (na-delete o hindi pa tapos mag-sync).`, tone: "warn" });
+    else setNotice({ text: `Could not open "${meta.name}" (deleted or still syncing).`, tone: "warn" });
   };
 
   const handleDelete = async (id: string) => {
@@ -143,7 +143,7 @@ export const PresentationLibrary: React.FC<PresentationLibraryProps> = ({ search
     await deletePresentation(id);
     setConfirmDeleteId(null);
     await refresh();
-    if (p) setNotice({ text: `Na-delete ang "${p.name}".`, tone: "ok" });
+    if (p) setNotice({ text: `Deleted "${p.name}".`, tone: "ok" });
   };
 
   const q = searchQuery.trim().toLowerCase();
@@ -158,7 +158,7 @@ export const PresentationLibrary: React.FC<PresentationLibraryProps> = ({ search
           onClick={() => pptxRef.current?.click()}
           disabled={!!busy}
           className={`${smallBtn} bg-accent hover:bg-accent-hover text-on-accent border-accent`}
-          title="PowerPoint (.pptx): kukunin ang text, notes, background at malalaking larawan ng bawat slide"
+          title="PowerPoint (.pptx): takes the text, notes, background, and large pictures of each slide"
         >
           <Upload className="w-3.5 h-3.5" />
           Import .pptx
@@ -167,7 +167,7 @@ export const PresentationLibrary: React.FC<PresentationLibraryProps> = ({ search
           onClick={() => imagesRef.current?.click()}
           disabled={!!busy}
           className={`${smallBtn} bg-surface-2 hover:bg-surface-3 text-fg border-line`}
-          title="Mga slide na in-export bilang PNG/JPG (PowerPoint: File → Save As → PNG → All Slides). Eksakto ang itsura."
+          title="Slides exported as PNG/JPG (PowerPoint: File → Save As → PNG → All Slides). They look exactly the same."
         >
           <Images className="w-3.5 h-3.5" />
           Import images
@@ -187,7 +187,7 @@ export const PresentationLibrary: React.FC<PresentationLibraryProps> = ({ search
       {!storageOk && (
         <p className="text-xs text-warn-text bg-warn-soft border border-warn/30 rounded-md px-2 py-1.5 flex gap-1.5">
           <AlertTriangle className="w-4 h-4 shrink-0" />
-          Hindi makapag-save sa browser na ito (private mode?). Mawawala ang presentations pag-reload.
+          This browser cannot save (private mode?). Presentations will be lost on reload.
         </p>
       )}
       {notice && (
@@ -203,17 +203,17 @@ export const PresentationLibrary: React.FC<PresentationLibraryProps> = ({ search
 
       {items.length === 0 && !busy && (
         <div className="text-xs text-fg-muted bg-surface-2 border border-dashed border-line-strong rounded-lg p-3 space-y-1.5">
-          <p>Wala pang presentation. Dalawang paraan:</p>
+          <p>No presentations yet. Two ways:</p>
           <p>
-            <strong>Import .pptx</strong> — text, speaker notes at background ng bawat slide, pati ang larawang halos sakop ang buong slide (announcement, poster). Hindi kasama ang maliliit na larawan, shapes at eksaktong ayos.
+            <strong>Import .pptx</strong> — the text, speaker notes, and background of each slide, plus pictures that cover almost the whole slide (announcements, posters). Small pictures, shapes, and the exact layout are not included.
           </p>
           <p>
-            <strong>Import images</strong> — sa PowerPoint: <em>File → Save As → PNG → All Slides</em>, tapos piliin lahat ng PNG. Eksakto ang itsura.
+            <strong>Import images</strong> — in PowerPoint: <em>File → Save As → PNG → All Slides</em>, then select all the PNG files. They look exactly the same.
           </p>
-          <p className="text-fg-subtle">Naka-save sa browser na ito (at sa CouchDB mo kapag naka-on ang sync). Hindi suportado ang lumang .ppt.</p>
+          <p className="text-fg-subtle">Saved in this browser (and in your CouchDB when sync is on). Old .ppt files are not supported.</p>
         </div>
       )}
-      {items.length > 0 && rows.length === 0 && <p className="text-xs text-fg-subtle p-2">Walang tugma sa "{searchQuery}".</p>}
+      {items.length > 0 && rows.length === 0 && <p className="text-xs text-fg-subtle p-2">Nothing matches "{searchQuery}".</p>}
 
       {rows.map((p) => {
         const first = p.thumb;

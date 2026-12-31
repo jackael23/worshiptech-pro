@@ -99,10 +99,10 @@ export const LibraryPanel: React.FC<LibraryPanelProps> = ({
             activeMediaTab === "songs"
               ? "Search song title (e.g. Amazing Grace)..."
               : activeMediaTab === "scriptures"
-              ? "Reference o salita (hal. Juan 3:16, Awit 23)..."
+              ? "Reference or words (e.g. John 3:16, Psalm 23)..."
               : activeMediaTab === "presentations"
-              ? "Hanapin ang presentation o salita sa slide..."
-              : "Hanapin ang larawan o background…"
+              ? "Search presentations or words in slides..."
+              : "Search pictures or backgrounds…"
           }
           className="input h-8 pl-8 text-xs lg:h-10 lg:pl-9 lg:text-sm"
         />

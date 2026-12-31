@@ -57,17 +57,17 @@ Early in the morning our song shall rise to Thee;
 `;
 
 const STATUS_BADGE: Record<UpsertStatus | "error", { text: string; cls: string }> = {
-  new: { text: "Bago", cls: "bg-ok-soft text-fg border-ok/30" },
-  update: { text: "Ia-update", cls: "bg-warn-soft text-warn-text border-warn/30" },
+  new: { text: "New", cls: "bg-ok-soft text-fg border-ok/30" },
+  update: { text: "Update", cls: "bg-warn-soft text-warn-text border-warn/30" },
   invalid: { text: "Error", cls: "bg-live-soft text-live-text border-live/30" },
   error: { text: "Error", cls: "bg-live-soft text-live-text border-live/30" },
-  full: { text: "Puno na", cls: "bg-live-soft text-live-text border-live/30" },
+  full: { text: "Full", cls: "bg-live-soft text-live-text border-live/30" },
 };
 
 const keyOfDraft = (source: string | undefined, d: { title: string; author: string }) =>
   `${source || ""}|${d.title.trim().toLowerCase()}|${d.author.trim().toLowerCase()}`;
 const keyOf = (s: BulkSong) => keyOfDraft(s.source, s.draft);
-const bgLabel = (bgId?: string) => (!bgId ? "Default" : sampleBackground(bgId)?.name || (bgId.startsWith("vid-") ? "Video" : "Larawan"));
+const bgLabel = (bgId?: string) => (!bgId ? "Default" : sampleBackground(bgId)?.name || (bgId.startsWith("vid-") ? "Video" : "Picture"));
 const isDesktop = () => typeof window !== "undefined" && !!window.matchMedia && window.matchMedia("(min-width: 1024px)").matches;
 const smallBtn = "tap-target text-xs px-2 py-1 rounded-md border border-line text-fg-muted hover:bg-surface-3 inline-flex items-center gap-1";
 
@@ -198,7 +198,7 @@ export const BulkAddModal: React.FC<BulkAddModalProps> = ({ mode, initialSongs, 
       // Locate the song again in the CURRENT text (the preview may lag behind typing).
       const fresh = parseBulkText(text).songs[index];
       if (!fresh || fresh.line !== old.line) {
-        setNotice("Nagbago ang text habang nag-e-edit — hindi napalitan. Subukan ulit.");
+        setNotice("The text changed while you were editing — nothing was replaced. Please try again.");
         return setEditing(null);
       }
       setText(replaceSongInText(text, fresh, plain));
@@ -219,7 +219,7 @@ export const BulkAddModal: React.FC<BulkAddModalProps> = ({ mode, initialSongs, 
       next.delete(newKey);
       return next;
     });
-    setNotice(`Na-update ang "${plain.title}" sa listahan (hindi pa naka-save sa My Songs).`);
+    setNotice(`Updated "${plain.title}" in the list (not saved to My Songs yet).`);
     setEditing(null);
   };
 
@@ -229,7 +229,7 @@ export const BulkAddModal: React.FC<BulkAddModalProps> = ({ mode, initialSongs, 
       for (const s of selected) next[keyOf(s)] = bgAllValue.bgId ? bgAllValue : {};
       return next;
     });
-    setNotice(`Background "${bgLabel(bgAllValue.bgId)}" para sa ${selected.length} kanta.`);
+    setNotice(`Background "${bgLabel(bgAllValue.bgId)}" for ${selected.length} songs.`);
     setBgAllOpen(false);
   };
 
@@ -244,7 +244,7 @@ export const BulkAddModal: React.FC<BulkAddModalProps> = ({ mode, initialSongs, 
   const previewHeader = (s: BulkSong, i: number) => (
     <div className="flex flex-wrap items-center justify-between gap-2">
       <div className="min-w-0">
-        <div className="text-sm font-semibold text-fg truncate">{s.draft.title || <em className="text-fg-subtle">(walang title)</em>}</div>
+        <div className="text-sm font-semibold text-fg truncate">{s.draft.title || <em className="text-fg-subtle">(no title)</em>}</div>
         <div className="text-xs text-fg-subtle truncate">
           {s.slideCount} slide{s.slideCount === 1 ? "" : "s"} · Background: {bgLabel(bgOf(s).bgId)}
         </div>
@@ -269,7 +269,7 @@ export const BulkAddModal: React.FC<BulkAddModalProps> = ({ mode, initialSongs, 
             ) : (
               <FolderOpen className="w-5 h-5 text-accent-text" />
             )}
-            {mode === "paste" ? "Bulk Add (maraming kanta)" : title || "Import folder"}
+            {mode === "paste" ? "Bulk Add (many songs)" : title || "Import folder"}
           </h3>
           <button type="button" onClick={onClose} className="p-2 -mr-2 rounded-lg text-fg-subtle hover:bg-surface-3" aria-label="Close">
             <X className="w-5 h-5" />
@@ -285,9 +285,9 @@ export const BulkAddModal: React.FC<BulkAddModalProps> = ({ mode, initialSongs, 
           {mode === "paste" && (
             <div className="flex flex-col lg:min-h-0 lg:overflow-y-auto lg:-mr-2 lg:pr-2 gap-2">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-semibold text-fg">I-paste ang mga kanta</span>
+                <span className="text-xs font-semibold text-fg">Paste the songs</span>
                 <button type="button" onClick={() => setText((t) => (t.trim() ? t : EXAMPLE))} disabled={!!text.trim()} className={`${smallBtn} disabled:opacity-40`}>
-                  Lagyan ng halimbawa
+                  Add an example
                 </button>
               </div>
               <textarea
@@ -297,13 +297,13 @@ export const BulkAddModal: React.FC<BulkAddModalProps> = ({ mode, initialSongs, 
                 onSelect={syncFromCaret}
                 spellCheck={false}
                 className="flex-1 min-h-[16rem] [@media(max-height:820px)]:min-h-[10rem] w-full bg-canvas text-fg placeholder:text-fg-subtle px-3 py-2 rounded-lg border border-line font-mono text-sm leading-relaxed resize-none focus:outline-none focus:ring-2 focus:ring-accent/30 focus:border-accent"
-                placeholder={"Title ng kanta\nAuthor: (optional)\nKey: (optional)\n\nVerse 1\nUnang linya...\n\nChorus\nLinya ng chorus...\n---\nSusunod na kanta\n..."}
+                placeholder={"Song title\nAuthor: (optional)\nKey: (optional)\n\nVerse 1\nFirst line...\n\nChorus\nChorus line...\n---\nNext song\n..."}
                 data-testid="bulk-text"
               />
               <div className="text-xs text-fg-subtle bg-surface-2 border border-line rounded-md px-2.5 py-2 space-y-0.5">
-                <p><strong className="text-fg">Unang linya</strong> = title (o "Title: ..."). Optional sa ilalim: <code>Author:</code> <code>Key:</code> <code>CCLI:</code> <code>Copyright:</code></p>
-                <p><strong className="text-fg">Blank line</strong> = bagong slide. "Verse 1", "Chorus", "[Bridge]" = label.</p>
-                <p><strong className="text-fg">---</strong> sa sariling linya = susunod na kanta.</p>
+                <p><strong className="text-fg">First line</strong> = title (or "Title: ..."). Optional below it: <code>Author:</code> <code>Key:</code> <code>CCLI:</code> <code>Copyright:</code></p>
+                <p><strong className="text-fg">Blank line</strong> = new slide. "Verse 1", "Chorus", "[Bridge]" = label.</p>
+                <p><strong className="text-fg">---</strong> on its own line = next song.</p>
               </div>
             </div>
           )}
@@ -312,19 +312,19 @@ export const BulkAddModal: React.FC<BulkAddModalProps> = ({ mode, initialSongs, 
           <div className="flex flex-col lg:min-h-0 gap-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-xs font-semibold text-fg" data-testid="bulk-summary">
-                Preview: {songs.length} kanta
+                Preview: {songs.length} songs
                 {songs.length > 0 && (
                   <span className="font-normal text-fg-subtle">
-                    {" "}· {count("new")} bago · {count("update")} ia-update{errors ? ` · ${errors} may error` : ""}
+                    {" "}· {count("new")} new · {count("update")} to update{errors ? ` · ${errors} with errors` : ""}
                   </span>
                 )}
               </span>
               {songs.length > 0 && (
                 <span className="flex flex-wrap gap-1">
-                  <button type="button" onClick={() => setAll(true)} className={smallBtn}>Piliin lahat</button>
-                  <button type="button" onClick={() => setAll(false)} className={smallBtn}>Alisin lahat</button>
+                  <button type="button" onClick={() => setAll(true)} className={smallBtn}>Select all</button>
+                  <button type="button" onClick={() => setAll(false)} className={smallBtn}>Clear all</button>
                   <button type="button" onClick={() => { setBgAllValue({}); setBgAllOpen(true); }} disabled={selected.length === 0} className={`${smallBtn} disabled:opacity-40`} data-testid="bulk-bg-all">
-                    <ImageIcon className="h-3.5 w-3.5" /> Background (lahat ng napili)
+                    <ImageIcon className="h-3.5 w-3.5" /> Background (all selected)
                   </button>
                 </span>
               )}
@@ -345,7 +345,7 @@ export const BulkAddModal: React.FC<BulkAddModalProps> = ({ mode, initialSongs, 
 
             <div className="flex-1 min-h-[12rem] overflow-y-auto space-y-1.5 bg-surface-2 border border-line rounded-lg p-2" data-testid="bulk-list">
               {songs.length === 0 && (
-                <p className="text-xs text-fg-subtle p-2">{mode === "paste" ? "Lalabas dito ang mga kanta habang nagpe-paste." : "Walang nabasang kanta sa folder."}</p>
+                <p className="text-xs text-fg-subtle p-2">{mode === "paste" ? "Songs will show here as you paste." : "No songs could be read from the folder."}</p>
               )}
               {songs.map((s, i) => {
                 const st = statuses[i];
@@ -361,7 +361,7 @@ export const BulkAddModal: React.FC<BulkAddModalProps> = ({ mode, initialSongs, 
                         checked={isChecked(i)}
                         disabled={!canSaveAt(i)}
                         onChange={() => toggle(s)}
-                        aria-label={`Isama ang ${s.draft.title || `kanta sa linya ${s.line}`}`}
+                        aria-label={`Include ${s.draft.title || `song on line ${s.line}`}`}
                       />
                       <button
                         type="button"
@@ -374,26 +374,26 @@ export const BulkAddModal: React.FC<BulkAddModalProps> = ({ mode, initialSongs, 
                         data-testid="bulk-row-select"
                       >
                         <div className="flex items-center gap-1.5 min-w-0">
-                          <span className="font-semibold text-sm text-fg truncate">{s.draft.title || <em className="text-fg-subtle">(walang title)</em>}</span>
+                          <span className="font-semibold text-sm text-fg truncate">{s.draft.title || <em className="text-fg-subtle">(no title)</em>}</span>
                           <span className={`shrink-0 px-1.5 rounded border text-xs font-medium ${badge.cls}`}>{badge.text}</span>
-                          {bg.bgId && <ImageIcon className="h-3.5 w-3.5 shrink-0 text-accent-text" aria-label={`May background: ${bgLabel(bg.bgId)}`} />}
+                          {bg.bgId && <ImageIcon className="h-3.5 w-3.5 shrink-0 text-accent-text" aria-label={`Has a background: ${bgLabel(bg.bgId)}`} />}
                         </div>
                         <div className="text-xs text-fg-subtle truncate">
                           {s.slideCount} slide{s.slideCount === 1 ? "" : "s"}
                           {s.draft.author ? ` · ${s.draft.author}` : ""}
                           {s.draft.key ? ` · Key ${s.draft.key}` : ""}
                           {s.draft.ccli ? ` · CCLI ${s.draft.ccli}` : ""}
-                          {s.source ? ` · ${s.source}` : ` · linya ${s.line}`}
+                          {s.source ? ` · ${s.source}` : ` · line ${s.line}`}
                         </div>
                         {(s.error || st === "invalid" || st === "full") && (
                           <div className="text-xs text-live-text flex gap-1 mt-0.5">
                             <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-px" />
-                            {s.error || (st === "full" ? "Puno na ang My Songs." : "Hindi ma-save (kulang ang title o lyrics).")}
+                            {s.error || (st === "full" ? "My Songs is full." : "Cannot be saved (the title or lyrics are missing).")}
                           </div>
                         )}
-                        {st === "update" && !s.error && <div className="text-xs text-warn-text mt-0.5">May kaparehong kanta na: papalitan ang lyrics nito.</div>}
+                        {st === "update" && !s.error && <div className="text-xs text-warn-text mt-0.5">This song already exists: its lyrics will be replaced.</div>}
                       </button>
-                      <button type="button" onClick={() => setEditing(i)} className="p-2 lg:p-1 rounded-md text-fg-subtle hover:text-fg hover:bg-surface-3 shrink-0" title="Edit (lyrics, background)" aria-label={`Edit ${s.draft.title || `kanta sa linya ${s.line}`}`} data-testid="bulk-row-edit">
+                      <button type="button" onClick={() => setEditing(i)} className="p-2 lg:p-1 rounded-md text-fg-subtle hover:text-fg hover:bg-surface-3 shrink-0" title="Edit (lyrics, background)" aria-label={`Edit ${s.draft.title || `song on line ${s.line}`}`} data-testid="bulk-row-edit">
                         <Pencil className="w-4 h-4" />
                       </button>
                     </div>
@@ -414,11 +414,11 @@ export const BulkAddModal: React.FC<BulkAddModalProps> = ({ mode, initialSongs, 
             {selSong ? (
               <>
                 {previewHeader(selSong, selIdx)}
-                <SongPreview slides={selSlides} picked={pickedSlide} onPick={pickSlide} bgId={selBg.bgId} bgSettings={selBg.bgSettings} emptyText="Walang lyrics ang kantang ito." />
+                <SongPreview slides={selSlides} picked={pickedSlide} onPick={pickSlide} bgId={selBg.bgId} bgSettings={selBg.bgSettings} emptyText="This song has no lyrics." />
               </>
             ) : (
               <div className="aspect-video grid place-items-center rounded-lg border border-dashed border-line-strong bg-surface-2 text-xs text-fg-subtle">
-                Pumili ng kanta sa listahan para makita ang slides.
+                Choose a song from the list to see its slides.
               </div>
             )}
           </div>
@@ -426,24 +426,24 @@ export const BulkAddModal: React.FC<BulkAddModalProps> = ({ mode, initialSongs, 
 
         {/* Footer */}
         <div className="flex flex-wrap items-center justify-end gap-2 px-4 py-3 border-t border-line">
-          {updatesSelected > 0 && <span className="text-xs text-warn-text mr-auto">{updatesSelected} kanta ang papalitan ang lyrics.</span>}
+          {updatesSelected > 0 && <span className="text-xs text-warn-text mr-auto">{updatesSelected} song(s) will get new lyrics.</span>}
           <button type="button" onClick={onClose} className="px-4 py-2 rounded-lg text-sm font-medium text-fg border border-line hover:bg-surface-3">
             Cancel
           </button>
           <button type="button" onClick={handleSave} disabled={selected.length === 0} className="px-4 py-2 rounded-lg text-sm font-semibold bg-accent hover:bg-accent-hover text-on-accent disabled:opacity-50 flex items-center gap-1.5" data-testid="bulk-save">
             <Save className="w-4 h-4" />
-            Save {selected.length} kanta
+            Save {selected.length} songs
           </button>
         </div>
       </div>
 
       {/* Background for all checked songs */}
       {bgAllOpen && (
-        <div className="wtp-modal fixed inset-0 z-[70] flex items-end sm:items-center justify-center" role="dialog" aria-modal="true" aria-label="Background ng mga napiling kanta">
+        <div className="wtp-modal fixed inset-0 z-[70] flex items-end sm:items-center justify-center" role="dialog" aria-modal="true" aria-label="Background for the selected songs">
           <div className="absolute inset-0 bg-black/60" onClick={() => setBgAllOpen(false)} />
           <div className="relative bg-surface w-full sm:max-w-2xl max-h-[90dvh] flex flex-col rounded-t-xl sm:rounded-xl shadow-lg border border-line">
             <div className="flex items-center justify-between px-4 py-3 border-b border-line">
-              <h4 className="text-sm font-bold text-fg">Background para sa {selected.length} napiling kanta</h4>
+              <h4 className="text-sm font-bold text-fg">Background for {selected.length} selected songs</h4>
               <button type="button" onClick={() => setBgAllOpen(false)} className="p-2 -mr-2 rounded-lg text-fg-subtle hover:bg-surface-3" aria-label="Close">
                 <X className="w-5 h-5" />
               </button>
@@ -459,7 +459,7 @@ export const BulkAddModal: React.FC<BulkAddModalProps> = ({ mode, initialSongs, 
                 Cancel
               </button>
               <button type="button" onClick={applyBgToChecked} className="px-4 py-2 rounded-lg text-sm font-semibold bg-accent hover:bg-accent-hover text-on-accent flex items-center gap-1.5" data-testid="bulk-bg-apply">
-                <Check className="w-4 h-4" /> Ilapat sa {selected.length} kanta
+                <Check className="w-4 h-4" /> Apply to {selected.length} songs
               </button>
             </div>
           </div>

@@ -28,7 +28,7 @@ const inputCls =
   "w-full bg-canvas text-fg placeholder:text-fg-subtle px-3 py-2 rounded-lg border border-line text-sm focus:outline-none focus:ring-2 focus:ring-accent/30 focus:border-accent";
 
 function niceDate(iso: string): string {
-  if (!iso) return "Walang petsa";
+  if (!iso) return "No date";
   const [y, m, d] = iso.split("-").map(Number);
   return new Date(y, m - 1, d).toLocaleDateString(undefined, { weekday: "short", year: "numeric", month: "short", day: "numeric" });
 }
@@ -59,33 +59,33 @@ export const LineupsModal: React.FC<Props> = ({ allowed, auth, items, isLive, on
   const save = async (into?: LineupMeta) => {
     if (busy) return;
     const n = (into ? into.name : name).trim();
-    if (!n) return setNotice({ text: "Lagyan ng pangalan ang lineup.", tone: "warn" });
-    if (into && !window.confirm(`Papalitan ang laman ng "${into.name}" ng kasalukuyang Schedule. Ituloy?`)) return;
+    if (!n) return setNotice({ text: "Give the lineup a name.", tone: "warn" });
+    if (into && !window.confirm(`Replace the contents of "${into.name}" with the current Schedule. Continue?`)) return;
     setBusy(true);
     const meta = await saveLineup({ id: into?.id, name: n, serviceDate: into ? into.serviceDate : serviceDate, items });
     setBusy(false);
-    if (!meta) return setNotice({ text: "Hindi na-save ang lineup (puno na o hindi magamit ang storage ng browser).", tone: "warn" });
+    if (!meta) return setNotice({ text: "The lineup was not saved (the browser's storage is full or not available).", tone: "warn" });
     setCurrentLineupId(meta.id);
     setCurrentId(meta.id);
-    setNotice({ text: `Na-save ang "${meta.name}" (${meta.count} item${meta.count === 1 ? "" : "s"}).`, tone: "ok" });
+    setNotice({ text: `Saved "${meta.name}" (${meta.count} item${meta.count === 1 ? "" : "s"}).`, tone: "ok" });
     void refresh();
   };
 
   const open = async (m: LineupMeta) => {
     if (busy) return;
-    const warn = isLive ? " Kung wala sa lineup na iyon ang naka-LIVE ngayon, magiging Standby ang projector." : "";
-    if (!window.confirm(`Bubuksan ang "${m.name}" at papalitan ang kasalukuyang Schedule. Ang hindi pa na-save na pagbabago ay mawawala.${warn} Ituloy?`)) return;
+    const warn = isLive ? " If the item that is LIVE now is not in that lineup, the projector goes to Standby." : "";
+    if (!window.confirm(`This opens "${m.name}" and replaces the current Schedule. Unsaved changes will be lost.${warn} Continue?`)) return;
     setBusy(true);
     const loaded = await loadLineup(m.id);
     setBusy(false);
-    if (!loaded) return setNotice({ text: "Hindi mabasa ang lineup na iyon.", tone: "warn" });
+    if (!loaded) return setNotice({ text: "That lineup could not be read.", tone: "warn" });
     setCurrentLineupId(m.id);
     onOpen(loaded, m);
     onClose();
   };
 
   const remove = async (m: LineupMeta) => {
-    if (busy || !window.confirm(`Buburahin ang lineup na "${m.name}". Hindi nito ginagalaw ang kasalukuyang Schedule. Ituloy?`)) return;
+    if (busy || !window.confirm(`Delete the lineup "${m.name}". This does not change the current Schedule. Continue?`)) return;
     setBusy(true);
     const ok = await deleteLineup(m.id);
     setBusy(false);
@@ -93,7 +93,7 @@ export const LineupsModal: React.FC<Props> = ({ allowed, auth, items, isLive, on
       setCurrentLineupId("");
       setCurrentId("");
     }
-    setNotice(ok ? { text: `Nabura ang "${m.name}".`, tone: "ok" } : { text: "Hindi nabura ang lineup.", tone: "warn" });
+    setNotice(ok ? { text: `Deleted "${m.name}".`, tone: "ok" } : { text: "The lineup was not deleted.", tone: "warn" });
     void refresh();
   };
 
@@ -103,7 +103,7 @@ export const LineupsModal: React.FC<Props> = ({ allowed, auth, items, isLive, on
       <div className="relative bg-surface w-full sm:max-w-lg max-h-[90dvh] flex flex-col rounded-t-xl sm:rounded-xl shadow-lg border border-line" data-testid="lineups-modal">
         <div className="flex items-center justify-between px-4 py-3 border-b border-line">
           <h3 className="text-base font-bold text-fg">Lineups</h3>
-          <button type="button" onClick={onClose} className="p-2 -mr-2 rounded-lg text-fg-subtle hover:bg-surface-3" aria-label="Isara">
+          <button type="button" onClick={onClose} className="p-2 -mr-2 rounded-lg text-fg-subtle hover:bg-surface-3" aria-label="Close">
             <X className="w-5 h-5" />
           </button>
         </div>
@@ -112,12 +112,12 @@ export const LineupsModal: React.FC<Props> = ({ allowed, auth, items, isLive, on
           <div className="p-4 space-y-3 text-sm text-fg-muted" data-testid="lineups-locked">
             <p className="inline-flex items-center gap-1.5 font-semibold text-fg">
               <Lock className="h-4 w-4" />
-              Para sa Basic at Pro plan ang Lineups
+              Lineups are for Basic and Pro plans
             </p>
-            <p>I-save ang Schedule bawat service (hal. bawat Linggo), ihanda nang maaga ang susunod, at buksan ulit ang mga dati. Libre pa rin ang kasalukuyang Schedule.</p>
+            <p>Save a Schedule for each service (e.g. every Sunday), prepare the next one early, and reopen past ones. The current Schedule is still free.</p>
             {auth.status === "user" ? (
               <>
-                <p className="notice-warn text-xs">Free ang plan ng account na <span className="break-all text-fg">{auth.name}</span>.</p>
+                <p className="notice-warn text-xs">This account is on the Free plan: <span className="break-all text-fg">{auth.name}</span>.</p>
                 <button
                   type="button"
                   onClick={() => {
@@ -127,7 +127,7 @@ export const LineupsModal: React.FC<Props> = ({ allowed, auth, items, isLive, on
                   className="btn btn-primary btn-sm"
                   data-testid="lineups-locked-plans"
                 >
-                  Tingnan ang plans
+                  See plans
                 </button>
               </>
             ) : (
@@ -140,7 +140,7 @@ export const LineupsModal: React.FC<Props> = ({ allowed, auth, items, isLive, on
                 className="btn btn-primary btn-sm"
                 data-testid="lineups-locked-login"
               >
-                Mag-login o gumawa ng account
+                Log in or create an account
               </button>
             )}
           </div>
@@ -148,14 +148,14 @@ export const LineupsModal: React.FC<Props> = ({ allowed, auth, items, isLive, on
           <div className="flex-1 min-h-0 overflow-y-auto p-4 space-y-4">
             <div className="space-y-2 rounded-lg border border-line bg-surface-2 p-3">
               <div className="text-xs font-semibold text-fg">
-                I-save ang kasalukuyang Schedule bilang bagong lineup ({items.length} item{items.length === 1 ? "" : "s"})
+                Save the current Schedule as a new lineup ({items.length} item{items.length === 1 ? "" : "s"})
               </div>
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
-                <input className={inputCls} value={name} onChange={(e) => setName(e.target.value)} maxLength={LINEUP_NAME_MAX} placeholder="hal. Sunday Service" aria-label="Pangalan ng lineup" data-testid="lineup-name" />
-                <input className={inputCls} type="date" value={serviceDate} onChange={(e) => setServiceDate(e.target.value)} aria-label="Petsa ng service" data-testid="lineup-date" />
+                <input className={inputCls} value={name} onChange={(e) => setName(e.target.value)} maxLength={LINEUP_NAME_MAX} placeholder="e.g. Sunday Service" aria-label="Lineup name" data-testid="lineup-name" />
+                <input className={inputCls} type="date" value={serviceDate} onChange={(e) => setServiceDate(e.target.value)} aria-label="Service date" data-testid="lineup-date" />
               </div>
               <button type="button" onClick={() => save()} disabled={busy} className="btn btn-primary btn-sm" data-testid="lineup-save-new">
-                <Save className="h-3.5 w-3.5" /> I-save bilang bago
+                <Save className="h-3.5 w-3.5" /> Save as new
               </button>
             </div>
 
@@ -166,11 +166,11 @@ export const LineupsModal: React.FC<Props> = ({ allowed, auth, items, isLive, on
             )}
 
             <div>
-              <div className="eyebrow mb-1.5">Mga naka-save</div>
+              <div className="eyebrow mb-1.5">Saved lineups</div>
               {list === null ? (
-                <p className="text-xs text-fg-subtle">Naglo-load…</p>
+                <p className="text-xs text-fg-subtle">Loading…</p>
               ) : list.length === 0 ? (
-                <p className="text-xs text-fg-subtle">Wala pang naka-save na lineup.</p>
+                <p className="text-xs text-fg-subtle">No saved lineups yet.</p>
               ) : (
                 <ul className="space-y-1.5" data-testid="lineup-list">
                   {list.map((m) => (
@@ -186,19 +186,19 @@ export const LineupsModal: React.FC<Props> = ({ allowed, auth, items, isLive, on
                             <span>
                               {m.count} item{m.count === 1 ? "" : "s"}
                             </span>
-                            {m.id === currentId && <span className="text-accent-text">kasalukuyang bukas</span>}
+                            {m.id === currentId && <span className="text-accent-text">open now</span>}
                           </div>
                         </div>
-                        <button type="button" onClick={() => remove(m)} disabled={busy} className="btn btn-ghost btn-icon shrink-0" title="Burahin ang lineup" aria-label={`Burahin ang ${m.name}`}>
+                        <button type="button" onClick={() => remove(m)} disabled={busy} className="btn btn-ghost btn-icon shrink-0" title="Delete the lineup" aria-label={`Delete ${m.name}`}>
                           <Trash2 className="h-4 w-4" />
                         </button>
                       </div>
                       <div className="mt-2 flex flex-wrap gap-1.5">
                         <button type="button" onClick={() => open(m)} disabled={busy} className="btn btn-secondary btn-sm" data-testid="lineup-open">
-                          <FolderOpen className="h-3.5 w-3.5" /> Buksan
+                          <FolderOpen className="h-3.5 w-3.5" /> Open
                         </button>
-                        <button type="button" onClick={() => save(m)} disabled={busy} className="btn btn-ghost btn-sm" title="Palitan ang laman nito ng kasalukuyang Schedule" data-testid="lineup-overwrite">
-                          <Save className="h-3.5 w-3.5" /> I-save dito
+                        <button type="button" onClick={() => save(m)} disabled={busy} className="btn btn-ghost btn-sm" title="Replace its contents with the current Schedule" data-testid="lineup-overwrite">
+                          <Save className="h-3.5 w-3.5" /> Save here
                         </button>
                       </div>
                     </li>
@@ -206,7 +206,7 @@ export const LineupsModal: React.FC<Props> = ({ allowed, auth, items, isLive, on
                 </ul>
               )}
             </div>
-            <p className="text-xs text-fg-subtle">Naka-save sa browser ng laptop na ito. Sa Pro plan, kasama ito sa cloud sync (makikita rin sa ibang computer ng simbahan).</p>
+            <p className="text-xs text-fg-subtle">Saved in this laptop's browser. On the Pro plan, it is included in cloud sync (other church computers can see it too).</p>
           </div>
         )}
       </div>

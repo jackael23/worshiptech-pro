@@ -50,10 +50,10 @@ export const SongPreview: React.FC<Props> = ({ slides, picked, onPick, bgId, bgS
         </div>
       ) : (
         <div className="aspect-video shrink-0 grid place-items-center rounded-lg border border-dashed border-line-strong bg-surface-2 text-xs text-fg-subtle p-4 text-center" style={bg.css ? { background: css } : undefined}>
-          <span className="rounded bg-black/40 px-2 py-1 text-white/90">{emptyText || "Lalabas dito ang slide (16:9, gaya sa projector) habang nagta-type."}</span>
+          <span className="rounded bg-black/40 px-2 py-1 text-white/90">{emptyText || "The slide shows here (16:9, like the projector) as you type."}</span>
         </div>
       )}
-      {bg.missing && <p className="notice-warn text-xs shrink-0">Wala na sa browser na ito ang background ng kantang ito (na-delete o hindi pa nasi-sync). Default ang lalabas.</p>}
+      {bg.missing && <p className="notice-warn text-xs shrink-0">This song's background is no longer in this browser (deleted or not synced yet). The default will show.</p>}
 
       {thumbs && slides.length > 0 && (
         <div
@@ -71,7 +71,7 @@ export const SongPreview: React.FC<Props> = ({ slides, picked, onPick, bgId, bgS
                 type="button"
                 onClick={() => onPick(i)}
                 className={`text-left min-w-0 rounded-md p-1 border transition-colors ${layout === "strip" ? "w-48 shrink-0" : ""} ${i === idx ? "border-accent ring-2 ring-accent/30 bg-accent-soft" : "border-transparent hover:bg-surface-3"}`}
-                aria-label={`Silipin ang slide ${i + 1}: ${sl.label}`}
+                aria-label={`Preview slide ${i + 1}: ${sl.label}`}
                 aria-pressed={i === idx}
               >
                 <div className="text-xs font-semibold text-accent-text truncate mb-0.5">

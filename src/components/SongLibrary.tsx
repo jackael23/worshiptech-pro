@@ -117,7 +117,7 @@ export const SongLibrary: React.FC<SongLibraryProps> = ({ searchQuery, onAddToSc
       if (!alive) return;
       setSongs(songs);
       setStorageOk(available);
-      if (migrated > 0) setNotice({ text: `Nailipat ang ${migrated} kanta sa bagong database (PouchDB).`, tone: "ok" });
+      if (migrated > 0) setNotice({ text: `Moved ${migrated} songs to the new database (PouchDB).`, tone: "ok" });
     });
     void autoStartCouchSync();
     void autoStartTeamSync(); // 2026-11-17: Team sync (Firebase), when it was left on
@@ -145,11 +145,11 @@ export const SongLibrary: React.FC<SongLibraryProps> = ({ searchQuery, onAddToSc
     saveSongsDiff(prev, next)
       .then((ok) => {
         setStorageOk(ok);
-        if (!ok) setNotice({ text: "Hindi na-save ang ilang kanta sa database. I-Export para may backup, saka i-reload.", tone: "warn" });
+        if (!ok) setNotice({ text: "Some songs were not saved to the database. Export a backup, then reload.", tone: "warn" });
       })
       .catch(() => {
         setStorageOk(false);
-        setNotice({ text: "Hindi ma-save sa database (blocked o puno). Mawawala ito pag-reload; i-Export para may backup.", tone: "warn" });
+        setNotice({ text: "Could not save to the database (blocked or full). This will be lost on reload; Export a backup.", tone: "warn" });
       });
   };
 
@@ -157,14 +157,14 @@ export const SongLibrary: React.FC<SongLibraryProps> = ({ searchQuery, onAddToSc
     const now = new Date().toISOString();
     if (editor?.mode === "edit" && editor.id) {
       persist(mySongs.map((s) => (s.id === editor.id ? { ...s, ...draft, updatedAt: now } : s)));
-      setNotice({ text: `Na-update ang "${draft.title}".`, tone: "ok" });
+      setNotice({ text: `Updated "${draft.title}".`, tone: "ok" });
     } else {
       if (mySongs.length >= MY_SONGS_LIMITS.MAX_SONGS) {
-        setNotice({ text: `Puno na ang My Songs (max ${MY_SONGS_LIMITS.MAX_SONGS}). Mag-delete muna.`, tone: "warn" });
+        setNotice({ text: `My Songs is full (max ${MY_SONGS_LIMITS.MAX_SONGS}). Delete some first.`, tone: "warn" });
         return;
       }
       persist([...mySongs, { id: newSongId(), ...draft, createdAt: now, updatedAt: now }]);
-      setNotice({ text: `Naidagdag ang "${draft.title}" sa My Songs.`, tone: "ok" });
+      setNotice({ text: `Added "${draft.title}" to My Songs.`, tone: "ok" });
     }
     setEditor(null);
   };
@@ -173,7 +173,7 @@ export const SongLibrary: React.FC<SongLibraryProps> = ({ searchQuery, onAddToSc
     const song = mySongs.find((s) => s.id === id);
     persist(mySongs.filter((s) => s.id !== id));
     setConfirmDeleteId(null);
-    if (song) setNotice({ text: `Na-delete ang "${song.title}".`, tone: "ok" });
+    if (song) setNotice({ text: `Deleted "${song.title}".`, tone: "ok" });
   };
 
   const handleExport = () => {
@@ -186,7 +186,7 @@ export const SongLibrary: React.FC<SongLibraryProps> = ({ searchQuery, onAddToSc
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
-    setNotice({ text: `Na-export ang ${mySongs.length} kanta.`, tone: "ok" });
+    setNotice({ text: `Exported ${mySongs.length} songs.`, tone: "ok" });
   };
 
   // 2026-11-08: PowerPoint files (.pptx) → one song each (the slides' text), shown in the Bulk Add preview first.
@@ -213,15 +213,15 @@ export const SongLibrary: React.FC<SongLibraryProps> = ({ searchQuery, onAddToSc
   /** Button that reads the same files again with splitting turned off (or back on). */
   const splitAction = (split: boolean, splitFiles: number, redo: (split: boolean) => void) =>
     !split
-      ? { label: "Hatiin ang mga kanta", onClick: () => redo(true) }
+      ? { label: "Split the songs", onClick: () => redo(true) }
       : splitFiles > 0
-        ? { label: "Huwag hatiin (1 kanta bawat PPT)", onClick: () => redo(false) }
+        ? { label: "Don't split (1 song per PPT)", onClick: () => redo(false) }
         : undefined;
   const showPptPreview = async (files: File[], split = true) => {
     const { songs, warnings, splitFiles } = await readPptFiles(files, split);
     const head = splitFiles
-      ? `${files.length} PowerPoint ang nabasa — ${splitFiles} dito ang may ilang kanta kaya hinati (${songs.length} kanta lahat)`
-      : `${files.length} PowerPoint ang nabasa — text ng bawat slide ang naging lyrics (title = pangalan ng file)`;
+      ? `${files.length} PowerPoint file(s) read — ${splitFiles} had several songs, so they were split (${songs.length} songs in total)`
+      : `${files.length} PowerPoint file(s) read — each slide's text became the lyrics (title = file name)`;
     const note = [head, ...warnings.slice(0, 3)].join(" · ");
     setBulk((b) => ({
       mode: "review",
@@ -236,7 +236,7 @@ export const SongLibrary: React.FC<SongLibraryProps> = ({ searchQuery, onAddToSc
     const files = Array.from(e.target.files || []).filter(isPptFile);
     e.target.value = "";
     if (files.length === 0) {
-      setNotice({ text: "Piliin ang PowerPoint file (.pptx).", tone: "warn" });
+      setNotice({ text: "Choose a PowerPoint file (.pptx).", tone: "warn" });
       return;
     }
     await showPptPreview(files);
@@ -255,7 +255,7 @@ export const SongLibrary: React.FC<SongLibraryProps> = ({ searchQuery, onAddToSc
       const errors: string[] = [];
       for (const f of songFiles) {
         if (f.size > MAX_SONG_FILE_BYTES) {
-          errors.push(`${f.name}: masyadong malaki`);
+          errors.push(`${f.name}: too big`);
           continue;
         }
         const { song, error } = parseSongFile(f.name, decodeTextFile(await f.arrayBuffer()));
@@ -268,7 +268,7 @@ export const SongLibrary: React.FC<SongLibraryProps> = ({ searchQuery, onAddToSc
       }
       const skipped = r.skipped + errors.length;
       setNotice({
-        text: `Import: ${r.added} bago, ${r.updated} na-update${skipped ? `, ${skipped} hindi nabasa` : ""}.${errors.length ? ` (${errors.slice(0, 3).join("; ")})` : ""}`,
+        text: `Import: ${r.added} new, ${r.updated} updated${skipped ? `, ${skipped} could not be read` : ""}.${errors.length ? ` (${errors.slice(0, 3).join("; ")})` : ""}`,
         tone: skipped ? "warn" : "ok",
       });
       if (files.length === songFiles.length) return;
@@ -280,7 +280,7 @@ export const SongLibrary: React.FC<SongLibraryProps> = ({ searchQuery, onAddToSc
     const file = files.find((f) => f.name.toLowerCase().endsWith(".json"));
     if (!file) return;
     if (file.size > MY_SONGS_LIMITS.MAX_IMPORT_BYTES) {
-      setNotice({ text: "Masyadong malaki ang file (max 20 MB).", tone: "warn" });
+      setNotice({ text: "The file is too big (max 20 MB).", tone: "warn" });
       return;
     }
     const result = importMySongsJson(await file.text(), mySongsRef.current);
@@ -290,7 +290,7 @@ export const SongLibrary: React.FC<SongLibraryProps> = ({ searchQuery, onAddToSc
     }
     persist(result.songs);
     setNotice({
-      text: `Import: ${result.added} bago, ${result.updated} na-update${result.skipped ? `, ${result.skipped} nilaktawan` : ""}.`,
+      text: `Import: ${result.added} new, ${result.updated} updated${result.skipped ? `, ${result.skipped} skipped` : ""}.`,
       tone: result.skipped ? "warn" : "ok",
     });
   };
@@ -300,7 +300,7 @@ export const SongLibrary: React.FC<SongLibraryProps> = ({ searchQuery, onAddToSc
     if (!song.bgId) return song;
     const r = await resolveSongBackground(song.bgId);
     if (!r.css) {
-      setNotice({ text: `Wala na sa browser na ito ang background ng "${song.title}" (na-delete o hindi pa nasi-sync) — default ang ginamit.`, tone: "warn" });
+      setNotice({ text: `This browser no longer has the background of "${song.title}" (deleted or not synced yet) — the default was used.`, tone: "warn" });
       return song;
     }
     return { ...song, defaultBackground: r.css, bgMediaId: r.mediaId };
@@ -313,7 +313,7 @@ export const SongLibrary: React.FC<SongLibraryProps> = ({ searchQuery, onAddToSc
       persist(r.songs);
     }
     setNotice({
-      text: `Bulk Add: ${r.added} bago, ${r.updated} na-update${r.skipped ? `, ${r.skipped} hindi na-save` : ""}.`,
+      text: `Bulk Add: ${r.added} new, ${r.updated} updated${r.skipped ? `, ${r.skipped} not saved` : ""}.`,
       tone: r.skipped ? "warn" : "ok",
     });
     setBulk(null);
@@ -332,7 +332,7 @@ export const SongLibrary: React.FC<SongLibraryProps> = ({ searchQuery, onAddToSc
       .sort((a, b) => pathOf(a).localeCompare(pathOf(b), undefined, { numeric: true, sensitivity: "base" }));
     const otherCount = files.length - songFiles.length;
     if (songFiles.length === 0) {
-      setNotice({ text: `Walang lyrics file sa folder (${files.length} file, hindi .txt / SongSelect / ChordPro / PowerPoint).`, tone: "warn" });
+      setNotice({ text: `No lyrics files in the folder (${files.length} files, none are .txt / SongSelect / ChordPro / PowerPoint).`, tone: "warn" });
       return;
     }
     await showFolderPreview(songFiles, otherCount);
@@ -352,7 +352,7 @@ export const SongLibrary: React.FC<SongLibraryProps> = ({ searchQuery, onAddToSc
           continue;
         }
         if (f.size > MAX_SONG_FILE_BYTES) {
-          songs.push({ line: 1, draft: { title: f.name, author: "", key: "", ccli: "", copyright: "", lyrics: "" }, slideCount: 0, error: "Masyadong malaki ang file (max 512 KB).", source: name });
+          songs.push({ line: 1, draft: { title: f.name, author: "", key: "", ccli: "", copyright: "", lyrics: "" }, slideCount: 0, error: "The file is too big (max 512 KB).", source: name });
           continue;
         }
         songs.push(...parseSongFileForBulk(name, decodeTextFile(await f.arrayBuffer())));
@@ -360,10 +360,10 @@ export const SongLibrary: React.FC<SongLibraryProps> = ({ searchQuery, onAddToSc
     } finally {
       setReadingFolder(false);
     }
-    const notes: string[] = [`${songFiles.length} lyrics file ang nabasa`];
-    if (otherCount) notes.push(`${otherCount} ibang file ang nilaktawan (hindi .txt / SongSelect / ChordPro / PowerPoint)`);
-    if (splitFiles) notes.push(`${splitFiles} PowerPoint ang may ilang kanta kaya hinati`);
-    if (songFiles.length > MAX_FOLDER_FILES) notes.push(`max ${MAX_FOLDER_FILES} file lang bawat import`);
+    const notes: string[] = [`${songFiles.length} lyrics file(s) read`];
+    if (otherCount) notes.push(`${otherCount} other file(s) skipped (not .txt / SongSelect / ChordPro / PowerPoint)`);
+    if (splitFiles) notes.push(`${splitFiles} PowerPoint file(s) had several songs, so they were split`);
+    if (songFiles.length > MAX_FOLDER_FILES) notes.push(`max ${MAX_FOLDER_FILES} files per import`);
     setBulk((b) => ({
       mode: "review",
       songs,
@@ -389,21 +389,21 @@ export const SongLibrary: React.FC<SongLibraryProps> = ({ searchQuery, onAddToSc
           <FilePlus2 className="w-3.5 h-3.5" />
           New Song
         </button>
-        <button onClick={() => fileInputRef.current?.click()} className={quietBtn} title="Import: My Songs backup (.json), SongSelect (.txt, .usr, .bin) o ChordPro (.cho, .pro) — puwedeng marami">
+        <button onClick={() => fileInputRef.current?.click()} className={quietBtn} title="Import: My Songs backup (.json), SongSelect (.txt, .usr, .bin) or ChordPro (.cho, .pro) — you can choose several">
           <Upload className="w-3.5 h-3.5 lg:hidden" />
           Import
         </button>
-        <button onClick={() => setBulk({ mode: "paste" })} className={quietBtn} title="Bulk Add: mag-paste ng maraming kanta nang sabay (--- sa pagitan ng bawat kanta)">
+        <button onClick={() => setBulk({ mode: "paste" })} className={quietBtn} title="Bulk Add: paste many songs at once (--- between songs)">
           <ListPlus className="w-3.5 h-3.5 lg:hidden" />
           Bulk Add
         </button>
-        <button onClick={() => pptInputRef.current?.click()} disabled={readingFolder} className={quietBtn} title="Import PowerPoint: lyrics na nasa .pptx — bawat slide ay slide ng kanta; may preview muna bago i-save">
+        <button onClick={() => pptInputRef.current?.click()} disabled={readingFolder} className={quietBtn} title="Import PowerPoint: lyrics in a .pptx — each slide becomes a song slide; you see a preview before saving">
           <Presentation className="w-3.5 h-3.5 lg:hidden" />
           PPT
         </button>
-        <button onClick={() => folderInputRef.current?.click()} disabled={readingFolder} className={quietBtn} title="Import folder: lahat ng .txt / SongSelect / ChordPro sa isang folder (kasama ang subfolders); may preview muna">
+        <button onClick={() => folderInputRef.current?.click()} disabled={readingFolder} className={quietBtn} title="Import folder: all .txt / SongSelect / ChordPro files in a folder (subfolders too); you see a preview first">
           <FolderOpen className="w-3.5 h-3.5 lg:hidden" />
-          {readingFolder ? "Binabasa..." : "Folder"}
+          {readingFolder ? "Reading..." : "Folder"}
         </button>
         <button onClick={handleExport} disabled={mySongs.length === 0} className={quietBtn} title="Export My Songs (.json backup)">
           <Download className="w-3.5 h-3.5 lg:hidden" />
@@ -446,7 +446,7 @@ export const SongLibrary: React.FC<SongLibraryProps> = ({ searchQuery, onAddToSc
       {!storageOk && (
         <p className="text-xs text-warn-text bg-warn-soft border border-warn/30 rounded-md px-2 py-1.5 flex gap-1.5">
           <AlertTriangle className="w-4 h-4 shrink-0" />
-          Hindi makapag-save sa database ng browser na ito (private mode?). Mawawala ang My Songs pag-reload — i-Export para may backup.
+          Cannot save to this browser's database (private mode?). My Songs will be lost on reload — Export a backup.
         </p>
       )}
       {notice && (
@@ -455,7 +455,7 @@ export const SongLibrary: React.FC<SongLibraryProps> = ({ searchQuery, onAddToSc
         </p>
       )}
 
-      {rows.length === 0 && <p className="text-xs text-fg-subtle p-2">Walang tugma sa "{searchQuery}".</p>}
+      {rows.length === 0 && <p className="text-xs text-fg-subtle p-2">Nothing matches "{searchQuery}".</p>}
 
       {/* Song rows */}
       {rows.map((song) => {
@@ -487,7 +487,7 @@ export const SongLibrary: React.FC<SongLibraryProps> = ({ searchQuery, onAddToSc
                 <div className={`text-sm font-semibold truncate flex items-center gap-1.5 text-fg`}>
                   <span className="truncate">{song.title}</span>
                   {/* 2026-11-25 (Jarvis): "My Song" badge removed (Jack's request) */}
-                  {isUser && song.bgId && <ImageIcon className="h-3.5 w-3.5 shrink-0 text-accent-text" aria-label="May sariling background" />}
+                  {isUser && song.bgId && <ImageIcon className="h-3.5 w-3.5 shrink-0 text-accent-text" aria-label="Has its own background" />}
                 </div>
                 <div className="text-xs text-fg-subtle flex items-center gap-1 mt-0.5 min-w-0">
                   {

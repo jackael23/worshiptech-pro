@@ -49,14 +49,14 @@ export const StageBar: React.FC<StageBarProps> = ({
           }
         }}
         placeholder="Nursery alert — Parent #104…"
-        aria-label="Nursery alert / message ticker (lalabas sa projector)"
+        aria-label="Nursery alert / message ticker (shows on the projector)"
         className="msg-bar-input"
       />
       <button
         onClick={handleSendNurseryAlert}
         disabled={!customAlertInput && !liveState.nurseryAlertActive}
         className={`btn h-8 shrink-0 px-3 text-xs ${liveState.nurseryAlertActive ? "btn-danger" : "btn-secondary"}`}
-        title="Ipakita sa projector bilang ticker"
+        title="Show on the projector as a ticker"
       >
         {liveState.nurseryAlertActive ? "Hide alert" : "Send"}
       </button>
@@ -79,8 +79,8 @@ export const StageBar: React.FC<StageBarProps> = ({
               sendStageMessage(stageMsgInput, stageMsgBlink);
             }
           }}
-          placeholder="Stage announcement — Ulitin ang chorus…"
-          aria-label="Stage announcement (musicians lang, wala sa projector)"
+          placeholder="Stage announcement — Repeat the chorus…"
+          aria-label="Stage announcement (musicians only, not on the projector)"
           className="msg-bar-input"
         />
         {liveState.stageMessageActive && (
@@ -92,7 +92,7 @@ export const StageBar: React.FC<StageBarProps> = ({
           onClick={() => sendStageMessage(stageMsgInput, stageMsgBlink)}
           disabled={!stageMsgInput.trim()}
           className="btn btn-primary h-8 shrink-0 px-3.5 text-xs font-bold"
-          title="Ipakita sa Stage screen (musicians lang)"
+          title="Show on the Stage screen (musicians only)"
           data-testid="stage-send"
         >
           {liveState.stageMessageActive ? "Update" : "Send"}
@@ -116,15 +116,15 @@ export const StageBar: React.FC<StageBarProps> = ({
         ))}
         <label className="ml-auto inline-flex cursor-pointer items-center gap-1.5 px-1 text-xs text-fg-muted" onMouseDown={(e) => e.preventDefault()}>
           <input type="checkbox" checked={stageMsgBlink} onChange={toggleStageBlink} className="h-3.5 w-3.5 accent-[var(--c-accent)]" />
-          Kumislap
+          Flash
         </label>
       </div>
       {(liveState.stageMessageActive || !stageCount) && (
         <p className={`mt-1.5 flex items-center gap-1.5 px-1 text-xs ${liveState.stageMessageActive ? "text-warn-text" : "text-fg-subtle"}`} role="status">
           <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${liveState.stageMessageActive ? "bg-warn" : "bg-fg-subtle"}`} />
           <span className="truncate">
-            {liveState.stageMessageActive ? `Nasa Stage: "${liveState.stageMessageText}"` : "Walang announcement sa Stage"}
-            {!stageCount && " · walang nakabukas na Stage screen"}
+            {liveState.stageMessageActive ? `On Stage: "${liveState.stageMessageText}"` : "No Stage announcement"}
+            {!stageCount && " · no Stage screen is open"}
           </span>
         </p>
       )}

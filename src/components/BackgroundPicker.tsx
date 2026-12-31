@@ -65,17 +65,17 @@ export const BackgroundPicker: React.FC<Props> = ({ value, onChange }) => {
     const video = f.type.startsWith("video/") || /\.(mp4|webm)$/i.test(f.name);
     const count = media.filter((m) => m.kind === (video ? "video" : "image")).length;
     if (count >= (video ? MEDIA_LIMITS.MAX_VIDEOS : MEDIA_LIMITS.MAX_IMAGES)) {
-      setNotice(`Puno na ang ${video ? "videos" : "larawan"} sa Media tab (max ${video ? MEDIA_LIMITS.MAX_VIDEOS : MEDIA_LIMITS.MAX_IMAGES}). Mag-delete muna doon.`);
+      setNotice(`No more room for ${video ? "videos" : "pictures"} in the Media tab (max ${video ? MEDIA_LIMITS.MAX_VIDEOS : MEDIA_LIMITS.MAX_IMAGES}). Delete some there first.`);
       return;
     }
     setNotice(null);
-    setBusy(video ? "Ina-upload ang video (sandali lang)…" : "Ina-upload ang larawan…");
+    setBusy(video ? "Uploading the video (one moment)…" : "Uploading the picture…");
     try {
       const id = await (video ? addVideoFile(f) : addImageFile(f));
       await refresh();
       pick(id);
     } catch (err: any) {
-      setNotice(err?.message || `"${f.name}": hindi nabasa.`);
+      setNotice(err?.message || `"${f.name}": could not be read.`);
     } finally {
       setBusy(null);
     }
@@ -88,9 +88,9 @@ export const BackgroundPicker: React.FC<Props> = ({ value, onChange }) => {
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" onClick={() => inputRef.current?.click()} disabled={!!busy} className="btn btn-primary btn-sm tap-target">
           <ImagePlus className="h-3.5 w-3.5" />
-          Upload larawan / video
+          Upload picture / video
         </button>
-        <span className="text-xs text-fg-subtle">JPG, PNG, WebP · MP4, WebM (max 200 MB) — mapupunta rin sa Media tab</span>
+        <span className="text-xs text-fg-subtle">JPG, PNG, WebP · MP4, WebM (max 200 MB) — also added to the Media tab</span>
         <input ref={inputRef} type="file" accept={[...IMAGE_TYPES, ...VIDEO_TYPES, ".mp4", ".webm"].join(",")} className="hidden" onChange={handleFiles} data-testid="bg-upload" />
       </div>
       {busy && (
@@ -100,7 +100,7 @@ export const BackgroundPicker: React.FC<Props> = ({ value, onChange }) => {
         </p>
       )}
       {notice && <p className="notice-warn text-xs">{notice}</p>}
-      {missing && <p className="notice-warn text-xs">Wala na sa browser na ito ang napiling background (na-delete o hindi pa nasi-sync). Default ang lalabas.</p>}
+      {missing && <p className="notice-warn text-xs">The chosen background is no longer in this browser (deleted or not synced yet). The default will show.</p>}
 
       {/* Dim / Blur / Fit */}
       {value.bgId && (
@@ -113,17 +113,17 @@ export const BackgroundPicker: React.FC<Props> = ({ value, onChange }) => {
           <span className="text-right font-mono tabular-nums text-fg">{st.blur}</span>
           <span className="eyebrow">Fit</span>
           <div className="seg col-span-2 grid grid-cols-2" role="group" aria-label="Fit">
-            <button type="button" onClick={() => set({ fit: "cover" })} aria-pressed={st.fit === "cover"} className="seg-item" title="Puno ang screen (puwedeng maputol ang gilid)">Fill</button>
-            <button type="button" onClick={() => set({ fit: "contain" })} aria-pressed={st.fit === "contain"} className="seg-item" title="Buong larawan (may itim sa gilid)">Fit</button>
+            <button type="button" onClick={() => set({ fit: "cover" })} aria-pressed={st.fit === "cover"} className="seg-item" title="Fills the screen (edges may be cut off)">Fill</button>
+            <button type="button" onClick={() => set({ fit: "contain" })} aria-pressed={st.fit === "contain"} className="seg-item" title="Whole picture (may have black edges)">Fit</button>
           </div>
         </div>
       )}
 
       {/* none + built-in */}
       <div>
-        <div className="eyebrow mb-1.5">Kasama sa app</div>
+        <div className="eyebrow mb-1.5">Built-in</div>
         <div className="grid grid-cols-3 sm:grid-cols-4 xl:grid-cols-6 gap-2">
-          <button type="button" onClick={() => pick(undefined)} className={tileCls(!value.bgId)} aria-pressed={!value.bgId} aria-label="Walang background (default)">
+          <button type="button" onClick={() => pick(undefined)} className={tileCls(!value.bgId)} aria-pressed={!value.bgId} aria-label="No background (default)">
             <div className="grid aspect-video place-items-center bg-surface-2 text-fg-subtle">
               <Ban className="h-5 w-5" />
             </div>
@@ -143,16 +143,16 @@ export const BackgroundPicker: React.FC<Props> = ({ value, onChange }) => {
       {/* uploads */}
       <div>
         <div className="eyebrow mb-1.5">
-          Mula sa Media tab <span className="font-mono font-normal normal-case tracking-normal">{media.length}</span>
+          From the Media tab <span className="font-mono font-normal normal-case tracking-normal">{media.length}</span>
         </div>
         {media.length === 0 ? (
-          <p className="rounded-lg border border-dashed border-line-strong p-3 text-xs text-fg-subtle">Wala pang larawan o video. Pindutin ang <strong>Upload larawan / video</strong>.</p>
+          <p className="rounded-lg border border-dashed border-line-strong p-3 text-xs text-fg-subtle">No pictures or videos yet. Press <strong>Upload picture / video</strong>.</p>
         ) : (
           <div className="grid grid-cols-3 sm:grid-cols-4 xl:grid-cols-6 gap-2">
             {media.map((m) => (
               <button type="button" key={m.id} onClick={() => pick(m.id)} className={tileCls(value.bgId === m.id)} aria-pressed={value.bgId === m.id} aria-label={`Background: ${m.name}${m.kind === "video" ? " (video)" : ""}`} data-media-kind={m.kind}>
                 <div className="relative aspect-video overflow-hidden bg-black">
-                  {m.thumbUrl ? <img src={m.thumbUrl} alt="" className="h-full w-full object-cover" draggable={false} /> : <div className="grid h-full place-items-center text-xs text-zinc-500">nagsi-sync…</div>}
+                  {m.thumbUrl ? <img src={m.thumbUrl} alt="" className="h-full w-full object-cover" draggable={false} /> : <div className="grid h-full place-items-center text-xs text-zinc-500">syncing…</div>}
                   {m.kind === "video" && (
                     <span className="absolute bottom-1 left-1 inline-flex items-center gap-0.5 rounded bg-black/70 px-1 py-0.5 font-mono text-[11px] text-white">
                       <Play className="h-2.5 w-2.5 fill-current" /> video

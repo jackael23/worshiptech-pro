@@ -200,23 +200,23 @@ const isStr = (v: unknown, max: number) => typeof v === "string" && v.trim().len
 export function validateBible(data: unknown): { bible?: WtpBible; error?: string } {
   const d = data as Partial<WtpBible> | null;
   if (!d || typeof d !== "object" || d.type !== "bible" || d.app !== "WorshipTech-Pro") {
-    return { error: "Hindi ito WorshipTech-Pro Bible file (.wtp-bible.json)." };
+    return { error: "This is not a WorshipTech-Pro Bible file (.wtp-bible.json)." };
   }
-  if (typeof d.id !== "string" || !/^[A-Za-z0-9_-]{1,32}$/.test(d.id)) return { error: "Mali ang id ng Bible file." };
-  if (!isStr(d.name, 120) || !isStr(d.shortName, 40)) return { error: "Kulang ang pangalan ng Bible file." };
-  if (!Array.isArray(d.books) || d.books.length === 0 || d.books.length > 66) return { error: "Mali ang listahan ng mga aklat." };
+  if (typeof d.id !== "string" || !/^[A-Za-z0-9_-]{1,32}$/.test(d.id)) return { error: "The Bible file's id is wrong." };
+  if (!isStr(d.name, 120) || !isStr(d.shortName, 40)) return { error: "The Bible file has no name." };
+  if (!Array.isArray(d.books) || d.books.length === 0 || d.books.length > 66) return { error: "The list of books is wrong." };
   let verses = 0;
   const books: WtpBibleBook[] = [];
   for (const bk of d.books) {
     if (!bk || !isStr(bk.name, 60) || !Array.isArray(bk.chapters) || bk.chapters.length === 0 || bk.chapters.length > 200) {
-      return { error: "May sirang aklat sa file." };
+      return { error: "The file has a damaged book." };
     }
     const chapters: string[][] = [];
     for (const ch of bk.chapters) {
-      if (!Array.isArray(ch) || ch.length > 200) return { error: `May sirang kabanata sa ${bk.name}.` };
+      if (!Array.isArray(ch) || ch.length > 200) return { error: `The file has a damaged chapter in ${bk.name}.` };
       const clean = ch.map((v) => (typeof v === "string" ? v.slice(0, BIBLE_LIMITS.MAX_VERSE_CHARS) : ""));
       verses += clean.length;
-      if (verses > BIBLE_LIMITS.MAX_VERSES) return { error: "Masyadong maraming verses sa file." };
+      if (verses > BIBLE_LIMITS.MAX_VERSES) return { error: "The file has too many verses." };
       chapters.push(clean);
     }
     books.push({ name: bk.name.trim(), tl: isStr(bk.tl, 60) ? bk.tl!.trim() : undefined, chapters });

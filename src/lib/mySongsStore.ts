@@ -184,19 +184,19 @@ export interface ImportResult {
 /** Merges an exported file into the current list: same id = replace, new id = add. */
 export function importMySongsJson(text: string, current: StoredSong[]): ImportResult {
   const fail = (error: string): ImportResult => ({ songs: current, added: 0, updated: 0, skipped: 0, error });
-  if (text.length > MY_SONGS_LIMITS.MAX_IMPORT_BYTES) return fail("Masyadong malaki ang file (max 20 MB).");
+  if (text.length > MY_SONGS_LIMITS.MAX_IMPORT_BYTES) return fail("The file is too big (max 20 MB).");
   let data: unknown;
   try {
     data = JSON.parse(text);
   } catch {
-    return fail("Hindi mabasa ang file. Siguraduhing .json export ito ng WorshipTech-Pro.");
+    return fail("Could not read the file. Make sure it is a .json export from WorshipTech-Pro.");
   }
   const list = Array.isArray(data)
     ? data
     : data && typeof data === "object" && Array.isArray((data as { songs?: unknown }).songs)
       ? (data as { songs: unknown[] }).songs
       : null;
-  if (!list) return fail("Walang kantang nakita sa file.");
+  if (!list) return fail("No songs found in the file.");
 
   const result = [...current];
   let added = 0;

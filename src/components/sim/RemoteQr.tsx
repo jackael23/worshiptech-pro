@@ -34,7 +34,7 @@ export const RemoteQr: React.FC<{ text: string; size?: number }> = ({ text, size
       width={size}
       height={size}
       role="img"
-      aria-label="QR code ng phone remote"
+      aria-label="Phone remote QR code"
       data-testid="remote-qr"
       shapeRendering="crispEdges"
       className="block rounded bg-white"
@@ -55,7 +55,7 @@ const pickDefault = (urls: string[]) => Math.max(0, urls.findIndex((u) => /^http
 export const RemoteLinks: React.FC<{ urls: string[]; pin: string }> = ({ urls, pin }) => {
   const [chosen, setChosen] = React.useState<string>("");
   const url = urls.includes(chosen) ? chosen : urls[pickDefault(urls)];
-  if (!url) return <p className="notice-warn">Walang nakitang network. Ikonekta ang laptop sa WiFi.</p>;
+  if (!url) return <p className="notice-warn">No network found. Connect the laptop to WiFi.</p>;
 
   return (
     <div className="space-y-2">
@@ -64,12 +64,12 @@ export const RemoteLinks: React.FC<{ urls: string[]; pin: string }> = ({ urls, p
           <RemoteQr text={remoteQrLink(url, pin)} size={136} />
         </div>
         <div className="min-w-0 space-y-1">
-          <p className="text-fg">I-scan gamit ang camera ng phone</p>
-          <p>Bubukas ang remote at kusang magla-login (kasama na ang PIN). Dapat parehong WiFi ng laptop.</p>
+          <p className="text-fg">Scan with the phone's camera</p>
+          <p>The remote opens and logs in by itself (the PIN is included). The phone must be on the laptop's WiFi.</p>
         </div>
       </div>
       <div>
-        <div className="mb-1">O i-type sa browser ng phone:</div>
+        <div className="mb-1">Or type this in the phone's browser:</div>
         <ul className="space-y-1">
           {urls.map((u) => (
             <li key={u}>
@@ -77,7 +77,7 @@ export const RemoteLinks: React.FC<{ urls: string[]; pin: string }> = ({ urls, p
                 type="button"
                 onClick={() => setChosen(u)}
                 aria-pressed={u === url}
-                title={urls.length > 1 ? "Ito ang gawing QR code" : undefined}
+                title={urls.length > 1 ? "Use this for the QR code" : undefined}
                 className={`w-full select-all break-all rounded px-2 py-1 text-left font-mono text-sm text-fg ${
                   u === url && urls.length > 1 ? "bg-surface ring-1 ring-accent" : "bg-surface"
                 }`}
@@ -87,7 +87,7 @@ export const RemoteLinks: React.FC<{ urls: string[]; pin: string }> = ({ urls, p
             </li>
           ))}
         </ul>
-        {urls.length > 1 && <p className="mt-1">Kung marami: piliin ang address ng WiFi (madalas 192.168.x.x). I-click para iyon ang nasa QR.</p>}
+        {urls.length > 1 && <p className="mt-1">If there are several, choose the WiFi address (often 192.168.x.x). Click one to put it in the QR code.</p>}
       </div>
     </div>
   );

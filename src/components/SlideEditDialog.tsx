@@ -148,12 +148,12 @@ export const SlideEditDialog: React.FC<Props> = ({ title, initial, savesTo, hasC
         </div>
         {look && (
           <div className="px-4 pt-3">
-            <div className="seg grid w-full grid-cols-2" role="tablist" aria-label="Ano ang ie-edit">
+            <div className="seg grid w-full grid-cols-2" role="tablist" aria-label="What to edit">
               <button type="button" role="tab" aria-selected={tab === "text"} onClick={() => setTab("text")} className="seg-item" data-testid="slide-edit-tab-text">
                 Text
               </button>
               <button type="button" role="tab" aria-selected={tab === "look"} onClick={() => setTab("look")} className="seg-item" data-testid="slide-edit-tab-look">
-                Itsura{bgChanged || styleChanged ? " •" : ""}
+                Look{bgChanged || styleChanged ? " •" : ""}
               </button>
             </div>
           </div>
@@ -162,9 +162,9 @@ export const SlideEditDialog: React.FC<Props> = ({ title, initial, savesTo, hasC
           {/* text tab stays mounted (hidden) so the cursor / undo history of the box survive a tab switch */}
           <div className={`space-y-2 p-4 ${tab === "text" ? "" : "hidden"}`}>
             <p className="text-xs text-fg-subtle">
-              <b className="text-fg-muted">Enter</b> = bagong linya · <b className="text-fg-muted">blankong linya</b> (Enter nang 2 beses) = bagong slide.{" "}
-              {savesTo === "song" ? "Mase-save sa kanta (My Songs): susunod ang lahat ng kopya at ang Live." : "Para sa schedule item na ito lang."}
-              {hasChords ? " May chords: huwag burahin ang [G] para tama pa rin sa Stage screen." : ""}
+              <b className="text-fg-muted">Enter</b> = new line · <b className="text-fg-muted">blank line</b> (Enter twice) = new slide.{" "}
+              {savesTo === "song" ? "Saved in the song (My Songs): all copies and Live will follow." : "For this schedule item only."}
+              {hasChords ? " Has chords: keep the [G] marks so the Stage screen stays correct." : ""}
             </p>
             <textarea
               ref={ref}
@@ -172,19 +172,19 @@ export const SlideEditDialog: React.FC<Props> = ({ title, initial, savesTo, hasC
               onChange={(e) => setText(e.target.value)}
               rows={9}
               spellCheck={false}
-              aria-label="Text ng slide"
+              aria-label="Slide text"
               className="input min-h-48 w-full resize-y py-2 font-mono text-sm leading-relaxed"
               data-testid="slide-edit-text"
             />
             <div className="flex flex-wrap items-center gap-1.5">
-              <button type="button" onClick={hereSplit} className="btn btn-secondary btn-sm" title="Bagong slide simula sa cursor" data-testid="slide-split-here">
-                <Scissors className="h-3.5 w-3.5" /> Hatiin dito
+              <button type="button" onClick={hereSplit} className="btn btn-secondary btn-sm" title="New slide starting at the cursor" data-testid="slide-split-here">
+                <Scissors className="h-3.5 w-3.5" /> Split here
               </button>
-              <button type="button" onClick={() => setText(splitInHalf(text))} disabled={!canSplit(text)} className="btn btn-secondary btn-sm" title="Hatiin sa gitna" data-testid="slide-split-half">
-                <SplitSquareVertical className="h-3.5 w-3.5" /> Hatiin sa 2
+              <button type="button" onClick={() => setText(splitInHalf(text))} disabled={!canSplit(text)} className="btn btn-secondary btn-sm" title="Split in the middle" data-testid="slide-split-half">
+                <SplitSquareVertical className="h-3.5 w-3.5" /> Split in 2
               </button>
               <span className={`ml-auto text-xs ${pieces === 0 ? "text-warn" : "text-fg-muted"}`} role="status" data-testid="slide-edit-count">
-                {pieces === 0 ? "Walang text — hindi mase-save" : pieces === 1 ? "1 slide" : `Magiging ${pieces} slides`}
+                {pieces === 0 ? "No text — cannot be saved" : pieces === 1 ? "1 slide" : `Will become ${pieces} slides`}
               </span>
             </div>
           </div>
@@ -196,13 +196,13 @@ export const SlideEditDialog: React.FC<Props> = ({ title, initial, savesTo, hasC
                 <div className="mx-auto max-w-72 overflow-hidden rounded-md ring-1 ring-line" data-testid="slide-look-preview">
                   <SlideScreen slide={{ text: sample }} background={previewBg} textStyle={shownStyle} ariaHidden />
                 </div>
-                <p className="mt-1.5 text-center text-xs text-fg-subtle">Para sa buong item (lahat ng slide). Lalabas sa projector pagka-Save.</p>
+                <p className="mt-1.5 text-center text-xs text-fg-subtle">For the whole item (all slides). Shows on the projector after you Save.</p>
               </div>
 
               <section>
                 <div className="eyebrow mb-1.5">Background</div>
                 {!look.backgrounds ? (
-                  <p className="text-xs text-fg-subtle">Kinukuha ang mga background…</p>
+                  <p className="text-xs text-fg-subtle">Loading backgrounds…</p>
                 ) : (
                   <div className="space-y-2">
                     <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-4">
@@ -211,17 +211,17 @@ export const SlideEditDialog: React.FC<Props> = ({ title, initial, savesTo, hasC
                         onClick={() => setBg(null)}
                         aria-pressed={bg === null}
                         className={`grid aspect-video place-items-center rounded-md border text-xs text-fg-muted ${bg === null ? "border-accent ring-2 ring-accent/50" : "border-line hover:border-line-strong"}`}
-                        title={look.bg === null && look.currentCss ? "Walang babaguhin sa background" : "Walang background"}
+                        title={look.bg === null && look.currentCss ? "Keep the current background" : "No background"}
                         data-look-bg="none"
                       >
                         <span className="flex flex-col items-center gap-0.5">
                           <Ban className="h-4 w-4" />
-                          {look.bg === null && look.currentCss ? "Kasalukuyan" : "Wala"}
+                          {look.bg === null && look.currentCss ? "Current" : "None"}
                         </span>
                       </button>
                       {uploads.map(tile)}
                     </div>
-                    {uploads.length === 0 && <p className="text-xs text-fg-subtle">Wala pang upload. Mag-upload sa Library → Media.</p>}
+                    {uploads.length === 0 && <p className="text-xs text-fg-subtle">No uploads yet. Upload in Library → Media.</p>}
                     <div className="grid grid-cols-4 gap-1.5 sm:grid-cols-6">{builtIn.map(tile)}</div>
                   </div>
                 )}
@@ -232,7 +232,7 @@ export const SlideEditDialog: React.FC<Props> = ({ title, initial, savesTo, hasC
                   <span className="eyebrow">Text</span>
                   {style && (
                     <button type="button" onClick={() => setStyle(null)} className="btn btn-ghost btn-sm" data-testid="slide-look-global">
-                      <RotateCcw className="h-3.5 w-3.5" /> Ibalik sa global
+                      <RotateCcw className="h-3.5 w-3.5" /> Back to global
                     </button>
                   )}
                 </div>
@@ -240,9 +240,9 @@ export const SlideEditDialog: React.FC<Props> = ({ title, initial, savesTo, hasC
                   <TextStyleEditor value={style} onChange={setStyle} />
                 ) : (
                   <div className="space-y-2">
-                    <p className="text-xs text-fg-subtle">Global na style ang gamit ng item na ito (Output → Text).</p>
+                    <p className="text-xs text-fg-subtle">This item uses the global style (Output → Text).</p>
                     <button type="button" onClick={() => setStyle({ ...look.globalStyle })} className="btn btn-secondary" data-testid="slide-look-own">
-                      Baguhin ang font / kulay ng item na ito
+                      Change this item's font / color
                     </button>
                   </div>
                 )}

@@ -53,20 +53,20 @@ export function lookupVerses(bible: WtpBible, q: LookupQuery, reqId: string): Bi
   let to: number | undefined;
   if (q.ref && q.ref.trim()) {
     const r = parseReference(q.ref);
-    if (!r) return fail(`Hindi mabasa ang "${q.ref.trim()}". Halimbawa: Juan 3:16, Awit 23, 1 Cor 13:4-7`);
+    if (!r) return fail(`Could not read "${q.ref.trim()}". Example: John 3:16, Psalm 23, 1 Cor 13:4-7`);
     ({ book, chapter, from, to } = r);
   } else if (Number.isInteger(q.book) && Number.isInteger(q.chapter)) {
     book = q.book!;
     chapter = q.chapter!;
-  } else return fail("Pumili ng aklat at kabanata.");
+  } else return fail("Choose a book and chapter.");
   const bk = bible.books[book];
-  if (!bk) return fail("Wala ang aklat na ito sa Bible na ito.");
+  if (!bk) return fail("This book is not in this Bible.");
   const ch = bk.chapters[chapter - 1];
   const base = { reqId, bibleId: bible.id, bibleShort: bible.shortName, book, bookName: bookNameIn(bible, book), chapterCount: bk.chapters.length };
-  if (!ch) return { ...base, ok: false, chapter, error: `Walang kabanata ${chapter} sa ${base.bookName}.` };
+  if (!ch) return { ...base, ok: false, chapter, error: `There is no chapter ${chapter} in ${base.bookName}.` };
   const start = from ?? 1;
   const end = Math.min(to ?? ch.length, ch.length);
-  if (start > ch.length) return { ...base, ok: false, chapter, error: `${base.bookName} ${chapter} ay may ${ch.length} verses lang.` };
+  if (start > ch.length) return { ...base, ok: false, chapter, error: `${base.bookName} ${chapter} only has ${ch.length} verses.` };
   const verses: LookupVerse[] = [];
   for (let v = start; v <= end; v++) if (ch[v - 1]) verses.push({ v, text: ch[v - 1] });
   return { ...base, ok: true, chapter, verses };

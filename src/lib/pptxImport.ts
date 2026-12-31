@@ -435,23 +435,23 @@ const clip = (s: string, max: number) => (s.length > max ? s.slice(0, max - 1) +
 export async function readPptx(file: File | Blob, fileName: string): Promise<ImportedDeck> {
   const lower = fileName.toLowerCase();
   if (lower.endsWith(".ppt") || lower.endsWith(".pps")) {
-    throw new Error("Lumang .ppt ito. Buksan muna sa PowerPoint at i-Save As bilang .pptx, o i-export bilang PNG (Images).");
+    throw new Error("This is an old .ppt file. Open it in PowerPoint and Save As .pptx, or export it as PNG (Images).");
   }
-  if (file.size > PPT_LIMITS.MAX_PPTX_BYTES) throw new Error("Masyadong malaki ang file (max 150 MB).");
+  if (file.size > PPT_LIMITS.MAX_PPTX_BYTES) throw new Error("The file is too big (max 150 MB).");
   let zip: JSZip;
   try {
     zip = await JSZip.loadAsync(file);
   } catch {
-    throw new Error("Hindi mabuksan ang file. Siguraduhing .pptx ito na galing sa PowerPoint.");
+    throw new Error("Could not open the file. Make sure it is a .pptx from PowerPoint.");
   }
   const presPart = "ppt/presentation.xml";
   const pres = await readXml(zip, presPart);
-  if (!pres) throw new Error("Hindi ito PowerPoint (.pptx) file.");
+  if (!pres) throw new Error("This is not a PowerPoint (.pptx) file.");
   const presRels = await readRels(zip, presPart);
   const slideParts = descendants(path(pres.documentElement, "sldIdLst"), "sldId")
     .map((s) => presRels.get(relAttr(s, "id") || "")?.target)
     .filter((t): t is string => !!t);
-  if (slideParts.length === 0) throw new Error("Walang slide sa file na ito.");
+  if (slideParts.length === 0) throw new Error("This file has no slides.");
   // Slide size (EMU); PowerPoint's 16:9 default when missing.
   const sldSz = path(pres.documentElement, "sldSz");
   const slideArea = (Number(sldSz?.getAttribute("cx")) || 12192000) * (Number(sldSz?.getAttribute("cy")) || 6858000);
@@ -468,7 +468,7 @@ export async function readPptx(file: File | Blob, fileName: string): Promise<Imp
 
   for (const part of slideParts) {
     if (slides.length >= PPT_LIMITS.MAX_SLIDES) {
-      warnings.push(`Hanggang ${PPT_LIMITS.MAX_SLIDES} slides lang ang kinuha.`);
+      warnings.push(`Up to ${PPT_LIMITS.MAX_SLIDES} slides were imported; the rest were left out.`);
       break;
     }
     const doc = await readXml(zip, part);
@@ -555,13 +555,13 @@ export async function readPptx(file: File | Blob, fileName: string): Promise<Imp
     });
   }
 
-  if (slides.length === 0) throw new Error(hidden ? "Naka-hide lahat ng slide sa file na ito." : "Walang mabasang slide sa file na ito.");
-  if (hidden) warnings.push(`${hidden} naka-hide na slide ang hindi isinama.`);
+  if (slides.length === 0) throw new Error(hidden ? "All slides in this file are hidden." : "No readable slides in this file.");
+  if (hidden) warnings.push(`${hidden} hidden slide(s) skipped.`);
   if (withPictures) {
     warnings.push(
-      `${withPictures} slide ang may larawan/shape na hindi kasama (maliliit na larawan, shapes, charts)${
-        pictureOnly ? `; ${pictureOnly} dito ang walang maipapakita` : ""
-      }. Para eksakto ang itsura, i-export ang PPT bilang PNG at gamitin ang Images.`,
+      `${withPictures} slide(s) have pictures/shapes that were not included (small pictures, shapes, charts)${
+        pictureOnly ? `; ${pictureOnly} of them have nothing to show` : ""
+      }. For the exact look, export the PPT as PNG and use Images.`,
     );
   }
   return { name: fileName.replace(/\.pptx$/i, "").slice(0, 80) || "Presentation", kind: "pptx", slides, warnings, meta };
@@ -588,23 +588,23 @@ export async function readImageSlides(files: File[], name: string): Promise<Impo
   const ok = files
     .filter((f) => {
       if (!IMAGE_SLIDE_TYPES.includes(f.type)) {
-        warnings.push(`${f.name}: hindi PNG/JPG/WebP/GIF`);
+        warnings.push(`${f.name}: not PNG/JPG/WebP/GIF`);
         return false;
       }
       if (f.size > PPT_LIMITS.MAX_IMAGE_BYTES) {
-        warnings.push(`${f.name}: masyadong malaki (max 15 MB)`);
+        warnings.push(`${f.name}: too big (max 15 MB)`);
         return false;
       }
       return true;
     })
     .sort((a, b) => naturalCompare(a.name, b.name));
-  if (ok.length > PPT_LIMITS.MAX_SLIDES) warnings.push(`Hanggang ${PPT_LIMITS.MAX_SLIDES} larawan lang ang kinuha.`);
+  if (ok.length > PPT_LIMITS.MAX_SLIDES) warnings.push(`Up to ${PPT_LIMITS.MAX_SLIDES} pictures were imported; the rest were left out.`);
   const chosen = ok.slice(0, PPT_LIMITS.MAX_SLIDES);
-  if (chosen.length === 0) throw new Error(warnings[0] || "Walang larawang napili.");
+  if (chosen.length === 0) throw new Error(warnings[0] || "No pictures selected.");
   const slides: SlideContent[] = [];
   for (const [i, f] of chosen.entries()) {
     const small = await shrinkImage(f, f.type);
     slides.push({ label: `Slide ${i + 1}`, text: "", image: await readAsDataUrl(small.blob), background: "#000000" });
   }
-  return { name: name.slice(0, 80) || "Mga larawan", kind: "images", slides, warnings };
+  return { name: name.slice(0, 80) || "Pictures", kind: "images", slides, warnings };
 }

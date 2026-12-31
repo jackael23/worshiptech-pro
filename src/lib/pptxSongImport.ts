@@ -168,9 +168,9 @@ export function splitSlidesIntoSongs(recs: SlideRec[]): { songs: SplitSong[]; ho
 }
 
 const HOW_TEXT: Record<SplitHow, string> = {
-  header: "batay sa title sa itaas ng bawat slide",
-  titleSlides: "batay sa mga title slide",
-  blanks: "batay sa mga blank slide at title",
+  header: "based on the title at the top of each slide",
+  titleSlides: "based on the title slides",
+  blanks: "based on blank slides and titles",
 };
 
 // ---------- file → songs ----------
@@ -208,7 +208,7 @@ export async function parsePptxSongs(file: File | Blob, fileName: string, opts: 
     });
     const r = splitSlidesIntoSongs(recs);
     if (r) {
-      warnings.push(`Hinati sa ${r.songs.length} kanta (${HOW_TEXT[r.how]}).`);
+      warnings.push(`Split into ${r.songs.length} songs (${HOW_TEXT[r.how]}).`);
       const songs = r.songs.map((s, i) =>
         toBulk(
           { title: s.title || `${baseName} (${i + 1})`, author: s.author, key: "", ccli: "", copyright: "", lyrics: s.blocks.map((b) => b.join("\n")).join("\n\n") },
@@ -228,7 +228,7 @@ export async function parsePptxSongs(file: File | Blob, fileName: string, opts: 
     if (lines.length === 0) empty++;
     else blocks.push(lines);
   }
-  if (empty) warnings.push(`${empty} slide na walang text ang nilaktawan.`);
+  if (empty) warnings.push(`${empty} slide(s) without text skipped.`);
 
   // First slide that only repeats the song title (or "title + author") is a title slide, not lyrics.
   if (blocks.length > 1) {
@@ -238,7 +238,7 @@ export async function parsePptxSongs(file: File | Blob, fileName: string, opts: 
     const isLbl = first.length === 1 && isLabel(first[0]);
     if (!isLbl && t && first.length <= 2 && (joined === t || norm(first[0]) === t)) {
       blocks.shift();
-      warnings.push("Ang unang slide (title lang) ay hindi isinama sa lyrics.");
+      warnings.push("The first slide (title only) was not included in the lyrics.");
     }
   }
 
@@ -263,7 +263,7 @@ export async function parsePptxForBulk(
           line: 1,
           draft: { title: baseName, author: "", key: "", ccli: "", copyright: "", lyrics: "" },
           slideCount: 0,
-          error: e instanceof Error ? e.message : "Hindi mabasa ang PowerPoint.",
+          error: e instanceof Error ? e.message : "Could not read the PowerPoint.",
           source: fileName,
         },
       ],

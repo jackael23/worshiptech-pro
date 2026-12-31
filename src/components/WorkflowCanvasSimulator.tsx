@@ -286,8 +286,8 @@ export const WorkflowCanvasSimulator: React.FC<WorkflowCanvasSimulatorProps> = (
       const next = prevSongs.map((s) => (s.id === songId ? { ...s, ...draft, updatedAt: now } : s));
       applySongs(next);
       saveSongsDiff(prevSongs, next)
-        .then((ok) => setSongEditNotice(ok ? `Na-update ang "${draft.title}" sa My Songs at sa schedule.` : "Nasa schedule na ang pagbabago, pero hindi na-save sa My Songs. Subukan ulit."))
-        .catch(() => setSongEditNotice("Nasa schedule na ang pagbabago, pero hindi na-save sa My Songs. Subukan ulit."));
+        .then((ok) => setSongEditNotice(ok ? `Updated "${draft.title}" in My Songs and in the schedule.` : "The change is in the schedule, but it was not saved to My Songs. Please try again."))
+        .catch(() => setSongEditNotice("The change is in the schedule, but it was not saved to My Songs. Please try again."));
       return;
     }
     // This schedule only: change the item and stop following the song.
@@ -300,7 +300,7 @@ export const WorkflowCanvasSimulator: React.FC<WorkflowCanvasSimulatorProps> = (
       return { ...rest, title: retitle(i.title, draft.title), slides: keepSlideSizes(i.slides, slides), activeSlideIndex: Math.min(i.activeSlideIndex, slides.length - 1), songUnlinked: true } as ScheduleItem;
     });
     commitSchedule(items);
-    setSongEditNotice(`Binago ang "${draft.title}" para sa schedule na ito lang.`);
+    setSongEditNotice(`Changed "${draft.title}" for this schedule only.`);
   };
   const [previewOutputMode, setPreviewOutputMode] = useState<"main" | "foldback" | "ndi">("main");
   const [customAlertInput, setCustomAlertInput] = useState("Nursery: Parent #104 please come to Nursery");
@@ -335,21 +335,21 @@ export const WorkflowCanvasSimulator: React.FC<WorkflowCanvasSimulatorProps> = (
     const r = await openOutputWindow(secondScreen, kind, pickKey);
     if (kind === "stage") {
       const stageMsg: Record<typeof r, { text: string; tone: "ok" | "warn" }> = {
-        opened: { text: "Bukas na ang Stage screen. I-drag ito sa TV ng musicians, tapos i-click o Enter para fullscreen.", tone: "ok" },
-        "second-screen": { text: "Nasa napiling screen na ang Stage screen. Kung hindi pa fullscreen, i-click ito o pindutin ang Enter.", tone: "ok" },
-        "no-second-screen": { text: "Walang nakitang ibang screen — dito binuksan ang Stage screen. Ikabit ang TV at subukan ulit.", tone: "warn" },
-        denied: { text: "Hindi pinayagan ang 'window management', kaya dito binuksan. I-drag sa TV, tapos i-click o Enter para fullscreen.", tone: "warn" },
-        blocked: { text: "Na-block ng browser ang bagong window. Pindutin ulit ang button (o payagan ang pop-ups para sa site na ito).", tone: "warn" },
+        opened: { text: "The Stage screen is open. Drag it to the musicians' TV, then click it or press Enter for fullscreen.", tone: "ok" },
+        "second-screen": { text: "The Stage screen is on the chosen screen. If it is not fullscreen yet, click it or press Enter.", tone: "ok" },
+        "no-second-screen": { text: "No other screen was found, so the Stage screen opened here. Connect the TV and try again.", tone: "warn" },
+        denied: { text: "'Window management' was not allowed, so it opened here. Drag it to the TV, then click it or press Enter for fullscreen.", tone: "warn" },
+        blocked: { text: "The browser blocked the new window. Press the button again (or allow pop-ups for this site).", tone: "warn" },
       };
       setOutputNotice(stageMsg[r]);
       return;
     }
     const msg: Record<typeof r, { text: string; tone: "ok" | "warn" }> = {
-      opened: { text: "Bukas na ang output window. I-drag ito sa projector, tapos i-click ito o pindutin ang Enter para fullscreen.", tone: "ok" },
-      "second-screen": { text: "Nasa second screen na ang output. Kung hindi pa fullscreen, pindutin ang Enter (o i-click ang projector).", tone: "ok" },
-      "no-second-screen": { text: "Walang nakitang second screen — sa screen na ito binuksan. Ikabit ang projector at subukan ulit.", tone: "warn" },
-      denied: { text: "Hindi pinayagan ang 'window management', kaya dito binuksan. I-drag sa projector, tapos i-click o Enter para fullscreen.", tone: "warn" },
-      blocked: { text: "Na-block ng browser ang bagong window. Pindutin ulit ang button (o payagan ang pop-ups para sa site na ito).", tone: "warn" },
+      opened: { text: "The output window is open. Drag it to the projector, then click it or press Enter for fullscreen.", tone: "ok" },
+      "second-screen": { text: "The output is on the second screen. If it is not fullscreen yet, press Enter (or click the projector screen).", tone: "ok" },
+      "no-second-screen": { text: "No second screen was found, so it opened on this screen. Connect the projector and try again.", tone: "warn" },
+      denied: { text: "'Window management' was not allowed, so it opened here. Drag it to the projector, then click it or press Enter for fullscreen.", tone: "warn" },
+      blocked: { text: "The browser blocked the new window. Press the button again (or allow pop-ups for this site).", tone: "warn" },
     };
     setOutputNotice(msg[r]);
   };
@@ -362,8 +362,8 @@ export const WorkflowCanvasSimulator: React.FC<WorkflowCanvasSimulatorProps> = (
   const [screens, setScreens] = useState<ScreenChoice[] | null>(null);
   const handleListScreens = async () => {
     const r = await listScreens();
-    if (r === "denied") setOutputNotice({ text: "Kailangan ng permiso na 'window management' para makita ang mga screen. Payagan ito sa address bar, tapos subukan ulit.", tone: "warn" });
-    else if (r === "unsupported") setOutputNotice({ text: "Chrome o Edge lang ang nakakapili ng screen. I-drag na lang ang window sa tamang screen.", tone: "warn" });
+    if (r === "denied") setOutputNotice({ text: "The 'window management' permission is needed to see the screens. Allow it in the address bar, then try again.", tone: "warn" });
+    else if (r === "unsupported") setOutputNotice({ text: "Only Chrome or Edge can choose a screen. Drag the window to the right screen instead.", tone: "warn" });
     else setScreens(r);
   };
 
@@ -462,9 +462,9 @@ export const WorkflowCanvasSimulator: React.FC<WorkflowCanvasSimulatorProps> = (
   const fitNote = !previewFit
     ? null
     : previewFit.overflow
-      ? { text: `Slide ${previewIdx + 1}: hindi kasya kahit pinakamaliit na — may naputol na text. Hatiin ang slide o bawasan ang text.`, warn: true }
+      ? { text: `Slide ${previewIdx + 1}: does not fit even at the smallest size — some text is cut off. Split the slide or shorten the text.`, warn: true }
       : previewFit.ratio < 0.98
-        ? { text: `Slide ${previewIdx + 1}: pinaliit ng auto-fit sa ${Math.round(previewFit.ratio * 100)}% — hindi na ito lalaki kahit dagdagan ang Size.` }
+        ? { text: `Slide ${previewIdx + 1}: auto-fit shrank it to ${Math.round(previewFit.ratio * 100)}% — a bigger Size will not make it larger.` }
         : null;
   /** Re-applies the style to the slide on air (only when it actually changes). */
   const refreshLiveStyle = (global: TextStyle, items: ScheduleItem[], onlyIfSet = false) => {
@@ -560,8 +560,8 @@ export const WorkflowCanvasSimulator: React.FC<WorkflowCanvasSimulatorProps> = (
       const next = prevSongs.map((x) => (x.id === song.id ? { ...x, slideSizes: sizes } : x));
       applySongs(next); // schedule copies + live follow right away
       saveSongsDiff(prevSongs, next)
-        .then((ok) => !ok && setSongEditNotice("Nasa schedule na ang laki ng slide, pero hindi na-save sa My Songs. Subukan ulit."))
-        .catch(() => setSongEditNotice("Nasa schedule na ang laki ng slide, pero hindi na-save sa My Songs. Subukan ulit."));
+        .then((ok) => !ok && setSongEditNotice("The slide size is in the schedule, but it was not saved to My Songs. Please try again."))
+        .catch(() => setSongEditNotice("The slide size is in the schedule, but it was not saved to My Songs. Please try again."));
       return;
     }
     const items = scheduleItems.map((i) => {
@@ -607,13 +607,13 @@ export const WorkflowCanvasSimulator: React.FC<WorkflowCanvasSimulatorProps> = (
     // a slide AFTER the edited one is on air: keep the same words on air when slides are added
     if (extra) setLiveState((prev) => (prev.activeScheduleItemId && touched.has(prev.activeScheduleItemId) && prev.activeSlideIndex > idx ? { ...prev, activeSlideIndex: prev.activeSlideIndex + extra } : prev));
     if (src.song && newLyrics !== null && prevSongs) {
-      if (newLyrics.length > 10000) return setSongEditNotice("Masyadong mahaba ang kanta (max 10,000 characters) — hindi na-save.");
+      if (newLyrics.length > 10000) return setSongEditNotice("The song is too long (max 10,000 characters) — not saved.");
       const now = new Date().toISOString();
       const next = prevSongs.map((x) => (x.id === src.song!.id ? { ...x, lyrics: newLyrics, updatedAt: now } : x));
       applySongs(next); // all copies + the Live follow
       saveSongsDiff(prevSongs, next)
-        .then((ok) => setSongEditNotice(ok ? `Na-save ang slide sa "${src.song!.title}" (My Songs).` : "Nasa schedule na ang pagbabago, pero hindi na-save sa My Songs. Subukan ulit."))
-        .catch(() => setSongEditNotice("Nasa schedule na ang pagbabago, pero hindi na-save sa My Songs. Subukan ulit."));
+        .then((ok) => setSongEditNotice(ok ? `Saved the slide in "${src.song!.title}" (My Songs).` : "The change is in the schedule, but it was not saved to My Songs. Please try again."))
+        .catch(() => setSongEditNotice("The change is in the schedule, but it was not saved to My Songs. Please try again."));
       return;
     }
     const pieces = editedSlides(block, item.slides[idx]);
@@ -623,7 +623,7 @@ export const WorkflowCanvasSimulator: React.FC<WorkflowCanvasSimulatorProps> = (
         : { ...i, slides: [...i.slides.slice(0, idx), ...pieces, ...i.slides.slice(idx + 1)], activeSlideIndex: i.activeSlideIndex > idx ? i.activeSlideIndex + extra : i.activeSlideIndex },
     );
     commitSchedule(items);
-    if (extra) setSongEditNotice(`Hinati ang slide — ${pieces.length} slides na (para sa schedule na ito lang).`);
+    if (extra) setSongEditNotice(`Slide split — now ${pieces.length} slides (for this schedule only).`);
   };
   /** B: one click — split the slide in the middle. */
   const quickSplit = (item: ScheduleItem | undefined, idx: number) => {
@@ -674,10 +674,10 @@ export const WorkflowCanvasSimulator: React.FC<WorkflowCanvasSimulatorProps> = (
 
   const handleApplyTheme = async (theme: PresentationTheme, scope: ThemeScope): Promise<string | null> => {
     const bg = await resolveThemeBg(theme);
-    if (!bg) return "Wala sa browser na ito ang larawan/video ng theme (na-delete o hindi pa nasi-sync).";
+    if (!bg) return "The theme's picture/video is not in this browser (deleted or not synced yet).";
     if (scope === "item") {
       const target = currentScheduleItem;
-      if (!target) return "Pumili muna ng item sa Schedule.";
+      if (!target) return "Choose an item in the Schedule first.";
       const items = scheduleItems.map((i) => (i.id === target.id ? { ...i, textStyle: { ...theme.textStyle }, ...bgFields(bg) } : i));
       setScheduleItems(items);
       refreshLiveStyle(globalStyle, items);
@@ -1009,7 +1009,7 @@ export const WorkflowCanvasSimulator: React.FC<WorkflowCanvasSimulatorProps> = (
       case "bible-lookup":
         loadBibleFor(cmd.bibleId).then((b) =>
           remote.publishLookup(
-            b ? lookupVerses(b, { ref: cmd.ref, book: cmd.book, chapter: cmd.chapter }, cmd.reqId) : { reqId: cmd.reqId, ok: false, error: "Wala ang Bible na ito sa laptop." },
+            b ? lookupVerses(b, { ref: cmd.ref, book: cmd.book, chapter: cmd.chapter }, cmd.reqId) : { reqId: cmd.reqId, ok: false, error: "This Bible is not on the laptop." },
           ),
         );
         return true;
@@ -1043,7 +1043,7 @@ export const WorkflowCanvasSimulator: React.FC<WorkflowCanvasSimulatorProps> = (
         const item = scheduleRef.current.find((i) => i.id === cmd.itemId);
         const slide = item?.slides[cmd.slide];
         if (!item || !slide || remoteSlideText(slide.text) !== cmd.expect) {
-          setSongEditNotice("Hindi na-save ang edit galing sa phone — nagbago na ang slide. Subukan ulit.");
+          setSongEditNotice("The edit from the phone was not saved — the slide has changed. Please try again.");
           return true;
         }
         saveSlideEdit(item.id, cmd.slide, cmd.block);
@@ -1063,23 +1063,23 @@ export const WorkflowCanvasSimulator: React.FC<WorkflowCanvasSimulatorProps> = (
       case "new-song": {
         const prevSongs = songsRef.current;
         if (!prevSongs) {
-          setSongEditNotice("Hindi ma-save ang bagong kanta galing sa phone — hindi mabuksan ang My Songs sa browser na ito.");
+          setSongEditNotice("The new song from the phone could not be saved — My Songs cannot be opened in this browser.");
           return true;
         }
         if (prevSongs.length >= MY_SONGS_LIMITS.MAX_SONGS) {
-          setSongEditNotice(`Hindi na-save ang "${cmd.title}" galing sa phone — puno na ang My Songs (max ${MY_SONGS_LIMITS.MAX_SONGS}).`);
+          setSongEditNotice(`Could not save "${cmd.title}" from the phone — My Songs is full (max ${MY_SONGS_LIMITS.MAX_SONGS}).`);
           return true;
         }
         const song = sanitizeSong({ title: cmd.title, author: cmd.author, key: cmd.key, lyrics: cmd.lyrics });
         if (!song) {
-          setSongEditNotice(`Hindi na-save ang "${cmd.title}" galing sa phone — walang lyrics na mapapakita.`);
+          setSongEditNotice(`Could not save "${cmd.title}" from the phone — there are no lyrics to show.`);
           return true;
         }
         const next = [...prevSongs, song];
         applySongs(next); // the phone's Library list follows (songsTick)
         saveSongsDiff(prevSongs, next)
-          .then((ok) => setSongEditNotice(ok ? `Bagong kanta galing sa phone: "${song.title}" (nasa My Songs na).` : `Hindi na-save sa My Songs ang "${song.title}" galing sa phone. Subukan ulit.`))
-          .catch(() => setSongEditNotice(`Hindi na-save sa My Songs ang "${song.title}" galing sa phone. Subukan ulit.`));
+          .then((ok) => setSongEditNotice(ok ? `New song from the phone: "${song.title}" (now in My Songs).` : `Could not save to My Songs: "${song.title}" from the phone. Please try again.`))
+          .catch(() => setSongEditNotice(`Could not save to My Songs: "${song.title}" from the phone. Please try again.`));
         if (cmd.then !== "none") {
           const item = handleAddSongToSchedule(toSongItem(song));
           if (cmd.then === "live") goLiveAt(item, 0);
@@ -1096,7 +1096,7 @@ export const WorkflowCanvasSimulator: React.FC<WorkflowCanvasSimulatorProps> = (
     const { items } = await listMedia();
     const count = items.filter((m) => m.kind === (video ? "video" : "image")).length;
     const max = video ? MEDIA_LIMITS.MAX_VIDEOS : MEDIA_LIMITS.MAX_IMAGES;
-    if (count >= max) throw new Error(`Puno na ang ${video ? "videos" : "larawan"} sa Media ng laptop (max ${max}). Mag-delete muna doon.`);
+    if (count >= max) throw new Error(`No more room for ${video ? "videos" : "pictures"} in the laptop's Media (max ${max}). Delete some there first.`);
     return video ? addVideoFile(file) : addImageFile(file);
   };
   // 2026-11-16: phone remote is a paid feature (Basic / Pro) — lib/entitlements.ts
@@ -1166,7 +1166,7 @@ export const WorkflowCanvasSimulator: React.FC<WorkflowCanvasSimulatorProps> = (
     // a picture / video that is not in this browser (deleted, not synced yet) changes nothing
     else
       resolveSongBackground(change.bg).then((r) =>
-        r.css ? apply(r.css, r.mediaId) : setSongEditNotice("Hindi nailagay ang background — wala na ang file sa Media ng browser na ito."),
+        r.css ? apply(r.css, r.mediaId) : setSongEditNotice("The background was not applied — the file is no longer in this browser's Media."),
       );
   };
   // Library for the phones: song titles (Hymns + My Songs, no lyrics) + imported Bibles
@@ -1340,7 +1340,7 @@ export const WorkflowCanvasSimulator: React.FC<WorkflowCanvasSimulatorProps> = (
           {outputCount > 0 && (
             <span
               className="badge border-transparent bg-ok-soft text-fg"
-              title="May nakakonektang output window."
+              title="An output window is connected."
             >
               <span className="h-1.5 w-1.5 rounded-full bg-ok" />
               Output connected{outputCount > 1 ? ` (${outputCount})` : ""}
@@ -1350,15 +1350,15 @@ export const WorkflowCanvasSimulator: React.FC<WorkflowCanvasSimulatorProps> = (
             <button
               onClick={() => remote.takeOver()}
               className="badge border-transparent bg-warn-soft text-fg"
-              title="May ibang Simulator tab na sinusunod ng phone. I-click para dito na sumunod ang phone."
+              title="The phone is following another Simulator tab. Click to make it follow this one."
               data-testid="remote-takeover"
             >
               <Smartphone className="h-3 w-3" />
-              Phone: ibang tab · Gamitin dito
+              Phone: other tab · Use this one
             </button>
           )}
           {remote.active && remote.phones > 0 && (
-            <span className="badge border-transparent bg-ok-soft text-fg" title="May nakakonektang phone remote">
+            <span className="badge border-transparent bg-ok-soft text-fg" title="A phone remote is connected">
               <Smartphone className="h-3 w-3" />
               Phone{remote.phones > 1 ? ` (${remote.phones})` : ""}
             </span>
@@ -1397,7 +1397,7 @@ export const WorkflowCanvasSimulator: React.FC<WorkflowCanvasSimulatorProps> = (
           <span className="flex-1 truncate text-fg-muted">
             <strong className="font-semibold text-fg">{liveState.currentSlideLabel}</strong> {liveState.currentSlideText.split("\n")[0]}
           </span>
-          <span className="shrink-0 text-fg-subtle">Tingnan ›</span>
+          <span className="shrink-0 text-fg-subtle">Show ›</span>
         </button>
       )}
 
@@ -1417,7 +1417,7 @@ export const WorkflowCanvasSimulator: React.FC<WorkflowCanvasSimulatorProps> = (
             <ResizeHandle
               key={edge}
               axis="x"
-              label={edge === 0 ? "Lapad ng Library / Schedule" : "Lapad ng Schedule / Output"}
+              label={edge === 0 ? "Library / Schedule width" : "Schedule / Output width"}
               valueNow={layout.cols ? (edge === 0 ? layout.cols[0] : layout.cols[0] + layout.cols[1]) * 100 : undefined}
               className="-translate-x-1/2"
               style={{ left: edges[edge] }}
@@ -1524,14 +1524,14 @@ export const WorkflowCanvasSimulator: React.FC<WorkflowCanvasSimulatorProps> = (
                 onClick={() => setTool((t) => (t === id ? null : id))}
                 aria-label={label}
                 aria-expanded={tool === id}
-                title={id === "style" ? `Text style — ${globalStyle.fontFamily} · ${Math.round(globalStyle.scale * 100)}%${currentScheduleItem?.textStyle ? " (may sariling style ang item)" : ""}` : label}
+                title={id === "style" ? `Text style — ${globalStyle.fontFamily} · ${Math.round(globalStyle.scale * 100)}%${currentScheduleItem?.textStyle ? " (the item has its own style)" : ""}` : label}
                 className={`btn btn-ghost relative h-8 px-2 ${tool === id ? "bg-surface-3 text-fg" : "text-fg-muted"}`}
               >
                 <Icon className="h-4 w-4" />
                 <span className="hidden @[34rem]/out:inline">{short}</span>
                 {id === "style" && (
                   <span className="sr-only" data-testid="ts-summary">
-                    {globalStyle.fontFamily} · {Math.round(globalStyle.scale * 100)}%{currentScheduleItem?.textStyle ? " · may sariling style ang item" : ""}
+                    {globalStyle.fontFamily} · {Math.round(globalStyle.scale * 100)}%{currentScheduleItem?.textStyle ? " · the item has its own style" : ""}
                   </span>
                 )}
                 {on && <span className="absolute right-1 top-1 h-1.5 w-1.5 rounded-full bg-ok" aria-hidden />}
@@ -1650,7 +1650,7 @@ export const WorkflowCanvasSimulator: React.FC<WorkflowCanvasSimulatorProps> = (
               <button
                 onClick={() => setLogoOpen(true)}
                 className={`btn btn-secondary h-12 w-10 px-0 ${logo.logoCustom ? "text-accent-text" : ""}`}
-                title="Logo settings: larawan / video / title"
+                title="Logo settings: picture / video / title"
                 aria-label="Logo settings"
                 data-testid="logo-settings"
               >

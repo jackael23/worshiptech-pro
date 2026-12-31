@@ -172,7 +172,7 @@ export function themeFromItem(name: string, style: TextStyle, item: ScheduleItem
   }
   return {
     id: `th-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
-    name: name.trim().slice(0, 40) || "Aking theme",
+    name: name.trim().slice(0, 40) || "My theme",
     textStyle: sanitizeTextStyle(style),
     background,
     bgSettings: cleanBgSettings(item?.bgSettings),

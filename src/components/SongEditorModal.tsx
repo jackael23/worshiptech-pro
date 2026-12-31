@@ -36,7 +36,7 @@ interface SongEditorModalProps {
 const inputCls =
   "w-full bg-canvas text-fg placeholder:text-fg-subtle px-3 py-2 rounded-lg border border-line text-sm focus:outline-none focus:ring-2 focus:ring-accent/30 focus:border-accent";
 
-const HEADINGS = { new: "New Song (My Songs)", edit: "Edit Song", bulk: "I-edit bago i-save (Bulk Add)" };
+const HEADINGS = { new: "New Song (My Songs)", edit: "Edit Song", bulk: "Edit before saving (Bulk Add)" };
 
 export const SongEditorModal: React.FC<SongEditorModalProps> = ({ mode, initial, onSave, onClose, scheduleEdit }) => {
   const [title, setTitle] = useState(initial?.title ?? "");
@@ -57,10 +57,10 @@ export const SongEditorModal: React.FC<SongEditorModalProps> = ({ mode, initial,
   const hasAnyChords = slides.some((s) => s.chords);
   const [chordView, setChordView] = useState(false);
   const [picked, setPicked] = useState(0);
-  const titleError = !title.trim() ? "Kailangan ang title." : "";
-  const lyricsError = slides.length === 0 ? "Mag-paste ng lyrics (blank line = bagong slide)." : "";
+  const titleError = !title.trim() ? "A title is required." : "";
+  const lyricsError = slides.length === 0 ? "Paste the lyrics (blank line = new slide)." : "";
   const canSave = !titleError && !lyricsError;
-  const bgName = !bg.bgId ? "Default" : sampleBackground(bg.bgId)?.name || (bg.bgId.startsWith("vid-") ? "Video" : "Larawan");
+  const bgName = !bg.bgId ? "Default" : sampleBackground(bg.bgId)?.name || (bg.bgId.startsWith("vid-") ? "Video" : "Picture");
 
   useEffect(() => {
     // Prefilled title (from a reference song) → jump straight to the lyrics box.
@@ -144,7 +144,7 @@ export const SongEditorModal: React.FC<SongEditorModalProps> = ({ mode, initial,
           <div className="flex flex-col gap-3 lg:min-h-0 lg:overflow-y-auto lg:-mr-2 lg:pr-2">
             <label className="block">
               <span className="text-xs font-semibold text-fg">Title *</span>
-              <input ref={firstFieldRef} value={title} onChange={(e) => setTitle(e.target.value)} maxLength={MY_SONGS_LIMITS.MAX_TITLE} className={inputCls} placeholder="hal. What a Beautiful Name" />
+              <input ref={firstFieldRef} value={title} onChange={(e) => setTitle(e.target.value)} maxLength={MY_SONGS_LIMITS.MAX_TITLE} className={inputCls} placeholder="e.g. What a Beautiful Name" />
               {touched && titleError && <span className="text-xs text-live-text">{titleError}</span>}
             </label>
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1 -mt-1">
@@ -152,16 +152,16 @@ export const SongEditorModal: React.FC<SongEditorModalProps> = ({ mode, initial,
                 type="button"
                 onClick={openLyricsSearch}
                 disabled={!searchUrl}
-                title={searchUrl ? "Bubuksan ang web search sa bagong tab" : "Mag-type muna ng title"}
+                title={searchUrl ? "Opens a web search in a new tab" : "Type a title first"}
                 className="tap-target inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-line bg-surface-2 text-xs font-medium text-fg hover:bg-surface-3 disabled:opacity-50 disabled:cursor-not-allowed"
                 data-testid="lyrics-web-search"
               >
                 <Search className="w-3.5 h-3.5" />
-                Hanapin ang lyrics sa web
+                Search the web for lyrics
                 <ExternalLink className="w-3 h-3 text-fg-subtle" />
               </button>
               <span className="text-xs text-fg-subtle">
-                {searchUrl ? "Kopyahin ang lyrics sa page, tapos i-paste sa Lyrics box sa ibaba." : "Mag-type muna ng title (at artist kung alam)."}
+                {searchUrl ? "Copy the lyrics from the page, then paste them in the Lyrics box below." : "Type a title first (and the artist, if you know it)."}
               </span>
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-[minmax(0,1fr)_6rem_8rem] gap-2">
@@ -171,7 +171,7 @@ export const SongEditorModal: React.FC<SongEditorModalProps> = ({ mode, initial,
               </label>
               <label className="block">
                 <span className="text-xs font-semibold text-fg">Key</span>
-                <input value={songKey} onChange={(e) => setSongKey(e.target.value)} maxLength={8} className={inputCls} placeholder="hal. D" />
+                <input value={songKey} onChange={(e) => setSongKey(e.target.value)} maxLength={8} className={inputCls} placeholder="e.g. D" />
               </label>
               <label className="block">
                 <span className="text-xs font-semibold text-fg">CCLI #</span>
@@ -180,7 +180,7 @@ export const SongEditorModal: React.FC<SongEditorModalProps> = ({ mode, initial,
             </div>
             <label className="block">
               <span className="text-xs font-semibold text-fg">Copyright</span>
-              <input value={copyright} onChange={(e) => setCopyright(e.target.value)} maxLength={300} className={inputCls} placeholder="hal. © 2016 Hillsong Music Publishing" />
+              <input value={copyright} onChange={(e) => setCopyright(e.target.value)} maxLength={300} className={inputCls} placeholder="e.g. © 2016 Hillsong Music Publishing" />
             </label>
             <label className="flex flex-col flex-1">
               <span className="text-xs font-semibold text-fg">Lyrics *</span>
@@ -192,11 +192,11 @@ export const SongEditorModal: React.FC<SongEditorModalProps> = ({ mode, initial,
                 maxLength={MY_SONGS_LIMITS.MAX_LYRICS}
                 spellCheck={false}
                 className={`${inputCls} flex-1 min-h-[18rem] [@media(max-height:820px)]:min-h-[11rem] font-mono text-sm leading-relaxed resize-none`}
-                placeholder={"Verse 1\n[G]Unang [C]linya...\nIkalawang linya...\n\nChorus\nLinya ng chorus...\n\n(blank line = bagong slide, [G] = chord)"}
+                placeholder={"Verse 1\n[G]First [C]line...\nSecond line...\n\nChorus\nChorus line...\n\n(blank line = new slide, [G] = chord)"}
                 data-testid="lyrics-input"
               />
               <span className="flex justify-between gap-2 text-xs text-fg-subtle mt-0.5">
-                <span>{touched && lyricsError ? <span className="text-live-text">{lyricsError}</span> : "Blank line = bagong slide. \"Verse 1\", \"Chorus\", \"[Bridge]\" = label. [G], [Am7], [D/F#] bago ang salita = chord (Stage screen lang, hindi sa projector). I-click ang slide sa kanan para piliin ang mga linya nito."}</span>
+                <span>{touched && lyricsError ? <span className="text-live-text">{lyricsError}</span> : "Blank line = new slide. \"Verse 1\", \"Chorus\", \"[Bridge]\" = label. [G], [Am7], [D/F#] before a word = chord (Stage screen only, not on the projector). Click a slide on the right to select its lines."}</span>
                 <span className="shrink-0">{lyrics.length}/{MY_SONGS_LIMITS.MAX_LYRICS}</span>
               </span>
             </label>
@@ -260,7 +260,7 @@ export const SongEditorModal: React.FC<SongEditorModalProps> = ({ mode, initial,
               <div className="flex flex-col gap-2 lg:min-h-0 lg:flex-1">
                 {/* smaller screen here, so the background choices below have room */}
                 <div className="mx-auto w-full lg:max-w-[calc(30vh*16/9)] shrink-0">
-                  <SongPreview slides={slides} picked={picked} onPick={setPicked} bgId={bg.bgId} bgSettings={bg.bgSettings} thumbs={false} emptyText="Ganito ang background. Mag-type ng lyrics para makita ang text." />
+                  <SongPreview slides={slides} picked={picked} onPick={setPicked} bgId={bg.bgId} bgSettings={bg.bgSettings} thumbs={false} emptyText="This is the background. Type lyrics to see the text." />
                 </div>
                 <div className="lg:flex-1 lg:min-h-0 lg:overflow-y-auto">
                   <BackgroundPicker value={bg} onChange={setBg} />
@@ -273,7 +273,7 @@ export const SongEditorModal: React.FC<SongEditorModalProps> = ({ mode, initial,
         {/* Footer */}
         <div className="flex flex-wrap items-center justify-end gap-2 px-4 py-3 border-t border-line">
           {scheduleEdit && (
-            <label className="mr-auto flex min-h-11 items-center gap-2 text-sm text-fg" title={scheduleEdit.linked ? undefined : "Sample hymn o kopyang binago na para sa schedule na ito"}>
+            <label className="mr-auto flex min-h-11 items-center gap-2 text-sm text-fg" title={scheduleEdit.linked ? undefined : "A sample hymn, or a copy already changed for this schedule"}>
               <input
                 type="checkbox"
                 checked={scheduleOnly}
@@ -283,13 +283,13 @@ export const SongEditorModal: React.FC<SongEditorModalProps> = ({ mode, initial,
                 data-testid="schedule-only"
               />
               <span>
-                Para sa schedule na ito lang
+                For this schedule only
                 <span className="block text-xs text-fg-subtle">
                   {!scheduleEdit.linked
-                    ? "Hindi ito naka-link sa My Songs, kaya dito lang magbabago."
+                    ? "This is not linked to My Songs, so it only changes here."
                     : scheduleOnly
-                      ? "Hindi na susunod ang item na ito sa mga edit ng My Song."
-                      : "Mababago ang My Song at lahat ng kopya nito sa schedule (pati ang LIVE)."}
+                      ? "This item will no longer follow edits to the My Song."
+                      : "Changes the My Song and all its copies in the schedule (LIVE too)."}
                 </span>
               </span>
             </label>

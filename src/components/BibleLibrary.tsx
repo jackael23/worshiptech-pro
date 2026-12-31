@@ -91,12 +91,12 @@ export const BibleLibrary: React.FC<BibleLibraryProps> = ({ searchQuery, onAddPa
     let alive = true;
     setBrowse({ book: null, chapter: null });
     setPicked(new Set());
-    setBusy("Binubuksan ang Bible…");
+    setBusy("Opening the Bible…");
     getBible(id).then((b) => {
       if (!alive) return;
       setBusy(null);
       setBible(b);
-      if (!b) setNotice({ text: "Hindi mabuksan ang Bible. Subukang i-import ulit.", tone: "warn" });
+      if (!b) setNotice({ text: "Could not open the Bible. Try importing it again.", tone: "warn" });
     });
     return () => {
       alive = false;
@@ -114,25 +114,25 @@ export const BibleLibrary: React.FC<BibleLibraryProps> = ({ searchQuery, onAddPa
     e.target.value = "";
     if (!file) return;
     if (file.size > BIBLE_LIMITS.MAX_FILE_BYTES) {
-      setNotice({ text: "Masyadong malaki ang file (max 20 MB).", tone: "warn" });
+      setNotice({ text: "The file is too big (max 20 MB).", tone: "warn" });
       return;
     }
-    setBusy("Ini-import ang Bible…");
+    setBusy("Importing the Bible…");
     try {
       let data: unknown;
       try {
         data = JSON.parse(await file.text());
       } catch {
-        setNotice({ text: "Hindi mabasa ang file. Siguraduhing .wtp-bible.json ito.", tone: "warn" });
+        setNotice({ text: "Could not read the file. Make sure it is a .wtp-bible.json file.", tone: "warn" });
         return;
       }
       const { bible: clean, error } = validateBible(data);
       if (!clean) {
-        setNotice({ text: error || "Sirang Bible file.", tone: "warn" });
+        setNotice({ text: error || "Damaged Bible file.", tone: "warn" });
         return;
       }
       if (imported.length >= BIBLE_LIMITS.MAX_BIBLES && !imported.some((m) => m.id === clean.id)) {
-        setNotice({ text: `Hanggang ${BIBLE_LIMITS.MAX_BIBLES} Bible lang. Mag-delete muna sa Manage.`, tone: "warn" });
+        setNotice({ text: `Up to ${BIBLE_LIMITS.MAX_BIBLES} Bibles only. Delete one in Manage first.`, tone: "warn" });
         return;
       }
       const ok = await saveBible(clean);
@@ -142,8 +142,8 @@ export const BibleLibrary: React.FC<BibleLibraryProps> = ({ searchQuery, onAddPa
       setSelected(`imp:${clean.id}`);
       setNotice({
         text: ok
-          ? `Na-import ang ${clean.name} (${clean.verseCount.toLocaleString()} verses).`
-          : `Na-import ang ${clean.name}, pero hindi ma-save sa browser na ito — mawawala pag-reload.`,
+          ? `Imported ${clean.name} (${clean.verseCount.toLocaleString()} verses).`
+          : `Imported ${clean.name}, but it could not be saved in this browser — it will be lost on reload.`,
         tone: ok ? "ok" : "warn",
       });
     } finally {
@@ -156,7 +156,7 @@ export const BibleLibrary: React.FC<BibleLibraryProps> = ({ searchQuery, onAddPa
     setImported((list) => list.filter((b) => b.id !== id));
     setConfirmDeleteId(null);
     if (selected === `imp:${id}`) setSelected("Tagalog Ang Biblia");
-    setNotice({ text: "Na-delete ang Bible.", tone: "ok" });
+    setNotice({ text: "Bible deleted.", tone: "ok" });
   };
 
   // ---------- chips ----------
@@ -194,16 +194,16 @@ export const BibleLibrary: React.FC<BibleLibraryProps> = ({ searchQuery, onAddPa
     const ref = parseReference(query);
     if (ref && ref.book < bible.books.length) {
       const chapter = bible.books[ref.book].chapters[ref.chapter - 1];
-      if (!chapter) return { kind: "error" as const, text: `Walang kabanata ${ref.chapter} sa ${bookName(ref.book)}.` };
+      if (!chapter) return { kind: "error" as const, text: `There is no chapter ${ref.chapter} in ${bookName(ref.book)}.` };
       const from = ref.from ?? 1;
       const to = Math.min(ref.to ?? chapter.length, chapter.length, from + MAX_PASSAGE_VERSES - 1);
-      if (from > chapter.length) return { kind: "error" as const, text: `${bookName(ref.book)} ${ref.chapter} ay may ${chapter.length} verses lang.` };
+      if (from > chapter.length) return { kind: "error" as const, text: `${bookName(ref.book)} ${ref.chapter} only has ${chapter.length} verses.` };
       const hits: VerseHit[] = [];
       for (let v = from; v <= to; v++) hits.push({ b: ref.book, c: ref.chapter, v, text: chapter[v - 1] });
       const title = `${bookName(ref.book)} ${ref.chapter}:${from}${to > from ? `-${to}` : ""}`;
       return { kind: "ref" as const, title, hits };
     }
-    if (query.length < 3) return { kind: "error" as const, text: "Mag-type ng reference (hal. Juan 3:16) o salitang may 3+ letra." };
+    if (query.length < 3) return { kind: "error" as const, text: "Type a reference (e.g. John 3:16) or a word with 3+ letters." };
     const q = query.toLowerCase();
     const hits: VerseHit[] = [];
     for (const f of flat) {
@@ -286,11 +286,11 @@ export const BibleLibrary: React.FC<BibleLibraryProps> = ({ searchQuery, onAddPa
         <div className="space-y-3">
           {bible.books.length === 66 ? (
             <>
-              {group(isTl ? "Lumang Tipan" : "Old Testament", 0, 39)}
-              {group(isTl ? "Bagong Tipan" : "New Testament", 39, 66)}
+              {group(isTl ? "Old Testament" : "Old Testament", 0, 39)}
+              {group(isTl ? "New Testament" : "New Testament", 39, 66)}
             </>
           ) : (
-            group(isTl ? "Mga Aklat" : "Books", 0, bible.books.length)
+            group(isTl ? "Books" : "Books", 0, bible.books.length)
           )}
         </div>
       );
@@ -302,7 +302,7 @@ export const BibleLibrary: React.FC<BibleLibraryProps> = ({ searchQuery, onAddPa
         <div className="space-y-2">
           <div className="flex items-center gap-2">
             <button onClick={() => goBrowse(null, null)} className={navBtn}>
-              <ChevronLeft className="w-3.5 h-3.5" /> {isTl ? "Mga Aklat" : "Books"}
+              <ChevronLeft className="w-3.5 h-3.5" /> {isTl ? "Books" : "Books"}
             </button>
             <span className="text-sm font-bold text-accent-text">{bookName(book)}</span>
           </div>
@@ -338,10 +338,10 @@ export const BibleLibrary: React.FC<BibleLibraryProps> = ({ searchQuery, onAddPa
       <div className="space-y-2">
         <div className="flex flex-wrap items-center gap-1.5">
           <button onClick={() => goBrowse(null, null)} className={navBtn}>
-            <ChevronLeft className="w-3.5 h-3.5" /> {isTl ? "Mga Aklat" : "Books"}
+            <ChevronLeft className="w-3.5 h-3.5" /> {isTl ? "Books" : "Books"}
           </button>
           <button onClick={() => goBrowse(book, null)} className={navBtn}>
-            <ChevronLeft className="w-3.5 h-3.5" /> {isTl ? "Kabanata" : "Chapters"}
+            <ChevronLeft className="w-3.5 h-3.5" /> {isTl ? "Chapters" : "Chapters"}
           </button>
           <span className="text-sm font-bold text-accent-text ml-1">
             {bookName(book)} {chapter}
@@ -359,13 +359,13 @@ export const BibleLibrary: React.FC<BibleLibraryProps> = ({ searchQuery, onAddPa
           <span className="text-xs text-fg">
             {chosen.length ? (
               <>
-                <strong>{chosen.length}</strong> napili ({range}) ·{" "}
+                <strong>{chosen.length}</strong> selected ({range}) ·{" "}
                 <button onClick={() => setPicked(new Set())} className="text-accent-text underline">
                   Clear
                 </button>
               </>
             ) : (
-              <>Buong kabanata ({hits.length} verses) — o i-tick ang verses</>
+              <>Whole chapter ({hits.length} verses) — or tick verses</>
             )}
           </span>
           <span className="flex gap-1">
@@ -386,7 +386,7 @@ export const BibleLibrary: React.FC<BibleLibraryProps> = ({ searchQuery, onAddPa
             className={`flex gap-2 items-start bg-surface-2 border rounded-lg p-2 text-xs select-none touch-manipulation ${picked.has(h.v) ? "border-accent/40 bg-accent-soft" : "border-line"}`}
           >
             <label className="flex items-start gap-2 flex-1 min-w-0 min-h-[44px] lg:min-h-0 cursor-pointer">
-              <input type="checkbox" checked={picked.has(h.v)} onChange={() => toggle(h.v)} className="mt-0.5 w-5 h-5 lg:w-4 lg:h-4 shrink-0" aria-label={`Piliin ang verse ${h.v}`} />
+              <input type="checkbox" checked={picked.has(h.v)} onChange={() => toggle(h.v)} className="mt-0.5 w-5 h-5 lg:w-4 lg:h-4 shrink-0" aria-label={`Select verse ${h.v}`} />
               <span>
                 <strong className="text-accent-text mr-1">{h.v}</strong>
                 <span className="text-fg leading-relaxed">{h.text}</span>
@@ -424,7 +424,7 @@ export const BibleLibrary: React.FC<BibleLibraryProps> = ({ searchQuery, onAddPa
           </button>
         ))}
         {sampleChips.map((v) => (
-          <button key={v} onClick={() => setSelected(v)} className={chipCls(selected === v)} title="Sample verses lang">
+          <button key={v} onClick={() => setSelected(v)} className={chipCls(selected === v)} title="Sample verses only">
             {v}
           </button>
         ))}
@@ -455,7 +455,7 @@ export const BibleLibrary: React.FC<BibleLibraryProps> = ({ searchQuery, onAddPa
       {!persistent && (
         <p className="text-xs text-warn-text bg-warn-soft border border-warn/30 rounded-md px-2 py-1.5 flex gap-1.5">
           <AlertTriangle className="w-4 h-4 shrink-0" />
-          Hindi makapag-save ng Bible sa browser na ito (private mode?). Kailangang i-import ulit pag-reload.
+          Cannot save Bibles in this browser (private mode?). You will need to import them again after a reload.
         </p>
       )}
       {notice && (
@@ -489,7 +489,7 @@ export const BibleLibrary: React.FC<BibleLibraryProps> = ({ searchQuery, onAddPa
 
       {/* Copyright line for sample MBB */}
       {BIBLE_COPYRIGHT[selected as keyof typeof BIBLE_COPYRIGHT] && (
-        <p className="text-xs text-fg-subtle">{BIBLE_COPYRIGHT[selected as keyof typeof BIBLE_COPYRIGHT]} Ginagamit nang may pahintulot (maikling sipi).</p>
+        <p className="text-xs text-fg-subtle">{BIBLE_COPYRIGHT[selected as keyof typeof BIBLE_COPYRIGHT]} Used with permission (short quotations).</p>
       )}
       {selectedMeta && (
         <p className="text-xs text-fg-subtle">
@@ -503,7 +503,7 @@ export const BibleLibrary: React.FC<BibleLibraryProps> = ({ searchQuery, onAddPa
           {imported.length === 0 && (
             <p className="text-xs text-fg-subtle bg-surface-2 border border-dashed border-line-strong rounded-lg p-2.5 flex gap-1.5">
               <Info className="w-4 h-4 shrink-0 text-accent-text" />
-              <span>Sample verses lang ito. Para sa buong Bible, i-click ang <strong>Import Bible</strong> at piliin ang <code>.wtp-bible.json</code> file.</span>
+              <span>These are sample verses only. For the whole Bible, click <strong>Import Bible</strong> and choose the <code>.wtp-bible.json</code> file.</span>
             </p>
           )}
           {sampleVerses.map((v, i) => verseRow(`s${i}`, `${v.book} ${v.chapter}:${v.verse} (${v.version})`, v.text, samplePassage(v)))}
@@ -516,7 +516,7 @@ export const BibleLibrary: React.FC<BibleLibraryProps> = ({ searchQuery, onAddPa
           {!query && (
             <>
               <p className="text-xs text-fg-subtle">
-                Pumili ng aklat at kabanata, o i-type sa search ang reference (hal. <strong>Juan 3:16</strong>, <strong>Awit 23</strong>) o isang salita.
+                Choose a book and chapter, or type a reference in the search box (e.g. <strong>John 3:16</strong>, <strong>Psalm 23</strong>) or a word.
               </p>
               {renderBrowse()}
             </>
@@ -552,7 +552,7 @@ export const BibleLibrary: React.FC<BibleLibraryProps> = ({ searchQuery, onAddPa
           {result?.kind === "word" && (
             <>
               <p className="text-xs text-fg-subtle px-1">
-                {result.hits.length === 0 ? `Walang verse na may "${query}".` : `${result.hits.length}${result.hits.length >= MAX_KEYWORD_RESULTS ? "+" : ""} verse na may "${query}"`}
+                {result.hits.length === 0 ? `No verses with "${query}".` : `${result.hits.length}${result.hits.length >= MAX_KEYWORD_RESULTS ? "+" : ""} verses with "${query}"`}
               </p>
               {result.hits.map((h) => verseRow(`w${h.b}-${h.c}-${h.v}`, label(h), h.text, singlePassage(h)))}
             </>

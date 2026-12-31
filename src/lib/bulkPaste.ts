@@ -49,9 +49,9 @@ function emptyDraft(): SongDraft {
 export function validateDraft(d: SongDraft): { slideCount: number; error?: string } {
   const slideCount = parseLyrics(d.lyrics).length;
   let error: string | undefined;
-  if (!d.title.trim()) error = "Walang title (ang unang linya ang title).";
-  else if (d.lyrics.length > MY_SONGS_LIMITS.MAX_LYRICS) error = `Sobrang haba ng lyrics (${d.lyrics.length}/${MY_SONGS_LIMITS.MAX_LYRICS} characters).`;
-  else if (slideCount === 0) error = "Walang lyrics.";
+  if (!d.title.trim()) error = "No title (the first line is the title).";
+  else if (d.lyrics.length > MY_SONGS_LIMITS.MAX_LYRICS) error = `The lyrics are too long (${d.lyrics.length}/${MY_SONGS_LIMITS.MAX_LYRICS} characters).`;
+  else if (slideCount === 0) error = "No lyrics.";
   return { slideCount, error };
 }
 
@@ -119,7 +119,7 @@ function parseBlock(lines: string[], startLine: number, fallbackTitle: string | 
  * `fallbackTitle` is used when a block has no title line (e.g. the file name of a .txt file).
  */
 export function parseBulkText(text: string, fallbackTitle?: string): { songs: BulkSong[]; error?: string } {
-  if (text.length > MAX_BULK_CHARS) return { songs: [], error: "Sobrang haba ng na-paste (max 2 MB). Hatiin sa ilang batch." };
+  if (text.length > MAX_BULK_CHARS) return { songs: [], error: "The pasted text is too long (max 2 MB). Split it into batches." };
   const all = (text || "").replace(/^﻿/, "").replace(/\r\n?/g, "\n").split("\n");
   const lineOffsets: number[] = [];
   let off = 0;
@@ -154,7 +154,7 @@ export function parseBulkText(text: string, fallbackTitle?: string): { songs: Bu
   flush();
 
   if (songs.length > MAX_BULK_SONGS) {
-    return { songs: songs.slice(0, MAX_BULK_SONGS), error: `Max ${MAX_BULK_SONGS} kanta bawat batch; ang sobra ay hindi isinama.` };
+    return { songs: songs.slice(0, MAX_BULK_SONGS), error: `Max ${MAX_BULK_SONGS} songs per batch; the extra ones were left out.` };
   }
   return { songs };
 }

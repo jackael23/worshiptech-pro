@@ -72,27 +72,27 @@ export const LogoSettingsModal: React.FC<Props> = ({ liveState, onClose, onSaved
         <div className="flex-1 min-h-0 overflow-y-auto lg:overflow-hidden p-4 grid grid-cols-1 lg:grid-cols-[minmax(0,6fr)_minmax(0,5fr)] gap-4">
           {/* preview */}
           <div className="flex flex-col gap-2 lg:min-h-0">
-            <span className="text-xs font-semibold text-fg">Preview (ganito sa projector kapag naka-Logo)</span>
+            <span className="text-xs font-semibold text-fg">Preview (how it looks on the projector with Logo on)</span>
             <div className="rounded-lg border border-line overflow-hidden" data-testid="logo-preview">
               <LiveMainScreen liveState={previewState} fade={false} />
             </div>
             {draft.custom && bg.missing && (
-              <p className="notice-warn text-xs">Wala na sa browser na ito ang napiling larawan/video (na-delete o hindi pa nasi-sync). Hangga't hindi ito naaayos, madilim na screen na may title (o ang default na logo kung walang title) ang lalabas.</p>
+              <p className="notice-warn text-xs">The chosen picture/video is no longer in this browser (deleted or not synced yet). Until this is fixed, a dark screen with the title shows (or the default logo if there is no title).</p>
             )}
             <p className="text-xs text-fg-subtle flex gap-1.5">
               <Info className="w-4 h-4 shrink-0" />
-              Naka-save sa browser na ito (setting ng laptop). Ang larawan/video mismo ay nasa Media tab at nasi-sync sa CouchDB kapag naka-login. Sa phone remote, larawan (poster) lang ng video ang makikita.
+              Saved in this browser (a laptop setting). The picture/video itself is in the Media tab and syncs to CouchDB when logged in. The phone remote only shows a still picture of the video.
             </p>
           </div>
 
           {/* settings */}
           <div className="flex flex-col gap-3 lg:min-h-0 lg:overflow-y-auto lg:pr-1">
-            <div className="seg grid grid-cols-2" role="group" aria-label="Uri ng logo">
+            <div className="seg grid grid-cols-2" role="group" aria-label="Logo type">
               <button type="button" onClick={() => setDraft((d) => ({ ...d, custom: false }))} aria-pressed={!draft.custom} className="seg-item tap-target">
-                Default ng app
+                App default
               </button>
               <button type="button" onClick={() => setDraft((d) => ({ ...d, custom: true }))} aria-pressed={draft.custom} className="seg-item tap-target" data-testid="logo-custom">
-                Sariling logo
+                Own logo
               </button>
             </div>
 
@@ -100,18 +100,18 @@ export const LogoSettingsModal: React.FC<Props> = ({ liveState, onClose, onSaved
               <>
                 <label className="block">
                   <span className="text-xs font-semibold text-fg">Title (optional)</span>
-                  <input value={draft.title} onChange={(e) => setDraft((d) => ({ ...d, title: e.target.value }))} maxLength={LOGO_TEXT_MAX} className={inputCls} placeholder="hal. pangalan ng simbahan" data-testid="logo-title" />
+                  <input value={draft.title} onChange={(e) => setDraft((d) => ({ ...d, title: e.target.value }))} maxLength={LOGO_TEXT_MAX} className={inputCls} placeholder="e.g. church name" data-testid="logo-title" />
                 </label>
                 <label className="block">
                   <span className="text-xs font-semibold text-fg">Subtitle (optional)</span>
-                  <input value={draft.subtitle} onChange={(e) => setDraft((d) => ({ ...d, subtitle: e.target.value }))} maxLength={LOGO_TEXT_MAX} className={inputCls} placeholder="hal. Welcome!" data-testid="logo-subtitle" />
+                  <input value={draft.subtitle} onChange={(e) => setDraft((d) => ({ ...d, subtitle: e.target.value }))} maxLength={LOGO_TEXT_MAX} className={inputCls} placeholder="e.g. Welcome!" data-testid="logo-subtitle" />
                 </label>
-                <p className="text-xs text-fg-subtle">Kung larawan na ng logo ang gagamitin, iwanang blangko ang title at subtitle para hindi matakpan.</p>
+                <p className="text-xs text-fg-subtle">If you use a picture that is already a logo, leave the title and subtitle blank so nothing covers it.</p>
                 <BackgroundPicker value={{ bgId: draft.bgId, bgSettings: draft.bgSettings }} onChange={setBg} />
               </>
             ) : (
               <p className="text-xs text-fg-subtle bg-surface-2 border border-line rounded-md p-3">
-                Ang dating logo screen ng app ang lalabas. Piliin ang <strong>Sariling logo</strong> para gumamit ng larawan o video ng simbahan ninyo.
+                The app's original logo screen will show. Choose <strong>Own logo</strong> to use your church's picture or video.
               </p>
             )}
           </div>

@@ -86,7 +86,7 @@ function cleanDoc(d: unknown): MediaDoc | null {
     _rev: str(o._rev, 100),
     type: "media",
     kind,
-    name: str(o.name, 120) || (kind === "video" ? "Video" : "Larawan"),
+    name: str(o.name, 120) || (kind === "video" ? "Video" : "Picture"),
     width: num(o.width),
     height: num(o.height),
     duration: kind === "video" ? num(o.duration) : undefined,
@@ -220,7 +220,7 @@ function migrateOnce(): Promise<void> {
           const file = await dataUrlToBlob(x.dataUrl);
           const thumb = /^data:image\//.test(x.thumb || "") ? await dataUrlToBlob(x.thumb) : file;
           await putMedia(
-            { _id: x.id, type: "media", kind: "image", name: String(x.name || "Larawan").slice(0, 120), width: num(x.width), height: num(x.height), bytes: file.size, mime: file.type || "image/jpeg", createdAt: x.createdAt || new Date().toISOString() },
+            { _id: x.id, type: "media", kind: "image", name: String(x.name || "Picture").slice(0, 120), width: num(x.width), height: num(x.height), bytes: file.size, mime: file.type || "image/jpeg", createdAt: x.createdAt || new Date().toISOString() },
             { file, thumb },
           );
         } catch {
@@ -293,7 +293,7 @@ function loadImage(file: Blob, name: string): Promise<HTMLImageElement> {
     img.onload = () => resolve(img);
     img.onerror = () => {
       URL.revokeObjectURL(url);
-      reject(new Error(`Hindi mabasa ang "${name}" bilang larawan.`));
+      reject(new Error(`Could not read "${name}" as a picture.`));
     };
     img.src = url;
   });
@@ -307,27 +307,27 @@ function toJpeg(src: CanvasImageSource, sw: number, sh: number, maxSide: number,
   c.width = w;
   c.height = h;
   const ctx = c.getContext("2d");
-  if (!ctx) throw new Error("Hindi ma-proseso ang larawan (canvas).");
+  if (!ctx) throw new Error("Could not process the picture (canvas).");
   ctx.fillStyle = "#000"; // transparent PNG → black, like a projector
   ctx.fillRect(0, 0, w, h);
   ctx.imageSmoothingQuality = "high";
   ctx.drawImage(src, 0, 0, w, h);
-  return new Promise((resolve, reject) => c.toBlob((b) => (b ? resolve({ blob: b, w, h }) : reject(new Error("Hindi ma-proseso ang larawan."))), "image/jpeg", quality));
+  return new Promise((resolve, reject) => c.toBlob((b) => (b ? resolve({ blob: b, w, h }) : reject(new Error("Could not process the picture."))), "image/jpeg", quality));
 }
 
 const baseName = (file: File, fallback: string) => file.name.replace(/\.[^.]+$/, "").slice(0, 80) || fallback;
 
 /** Reads + resizes one picture and saves it. Throws a friendly (Tagalog) error. */
 export async function addImageFile(file: File): Promise<string> {
-  if (!IMAGE_TYPES.includes(file.type)) throw new Error(`"${file.name}": JPG, PNG o WebP lang ang puwede.`);
-  if (file.size > MEDIA_LIMITS.MAX_FILE_BYTES) throw new Error(`"${file.name}": sobrang laki (max 25 MB).`);
+  if (!IMAGE_TYPES.includes(file.type)) throw new Error(`"${file.name}": only JPG, PNG, or WebP are allowed.`);
+  if (file.size > MEDIA_LIMITS.MAX_FILE_BYTES) throw new Error(`"${file.name}": too big (max 25 MB).`);
   const img = await loadImage(file, file.name);
   try {
     const full = await toJpeg(img, img.naturalWidth, img.naturalHeight, MEDIA_LIMITS.MAX_SIDE, 0.86);
     const thumb = await toJpeg(img, img.naturalWidth, img.naturalHeight, MEDIA_LIMITS.THUMB_SIDE, 0.75);
     const id = newId("image");
     await putMedia(
-      { _id: id, type: "media", kind: "image", name: baseName(file, "Larawan"), width: full.w, height: full.h, bytes: full.blob.size, mime: "image/jpeg", createdAt: new Date().toISOString() },
+      { _id: id, type: "media", kind: "image", name: baseName(file, "Picture"), width: full.w, height: full.h, bytes: full.blob.size, mime: "image/jpeg", createdAt: new Date().toISOString() },
       { file: full.blob, thumb: thumb.blob },
     );
     askPersistentStorage();
@@ -356,8 +356,8 @@ function once(el: HTMLMediaElement, ok: string, ms: number): Promise<void> {
 /** Saves one video as uploaded (no converting) + a poster still. Throws a friendly (Tagalog) error. */
 export async function addVideoFile(file: File): Promise<string> {
   const type = file.type || (/\.mp4$/i.test(file.name) ? "video/mp4" : /\.webm$/i.test(file.name) ? "video/webm" : "");
-  if (!VIDEO_TYPES.includes(type)) throw new Error(`"${file.name}": MP4 o WebM lang ang puwedeng video.`);
-  if (file.size > MEDIA_LIMITS.MAX_VIDEO_BYTES) throw new Error(`"${file.name}": sobrang laki (max 200 MB bawat video).`);
+  if (!VIDEO_TYPES.includes(type)) throw new Error(`"${file.name}": only MP4 or WebM videos are allowed.`);
+  if (file.size > MEDIA_LIMITS.MAX_VIDEO_BYTES) throw new Error(`"${file.name}": too big (max 200 MB per video).`);
   const url = URL.createObjectURL(file);
   const v = document.createElement("video");
   v.muted = true;
@@ -368,9 +368,9 @@ export async function addVideoFile(file: File): Promise<string> {
     try {
       await once(v, "loadeddata", 20_000);
     } catch {
-      throw new Error(`"${file.name}": hindi ma-play ng browser ang video na ito. Gamitin ang MP4 (H.264) o WebM.`);
+      throw new Error(`"${file.name}": the browser cannot play this video. Use MP4 (H.264) or WebM.`);
     }
-    if (!v.videoWidth || !v.videoHeight) throw new Error(`"${file.name}": walang larawan ang video (audio lang?).`);
+    if (!v.videoWidth || !v.videoHeight) throw new Error(`"${file.name}": the video has no picture (audio only?).`);
     const duration = Number.isFinite(v.duration) ? v.duration : 0;
     const at = Math.min(1, duration / 3);
     if (at > 0.05) {
