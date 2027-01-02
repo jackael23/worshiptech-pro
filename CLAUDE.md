@@ -378,3 +378,16 @@ Done (2026-11-17), code only: NOT yet run against a real Firebase project (Jack 
   `welcome.html`); Help language default = English. Text only, no logic changes (strings replaced through the TypeScript AST).
   Tested: tsc + build + Playwright scan of the main screens (1440 px + phone sizes; remote unlocked by patching hasFeature in the
   test browser only): no Tagalog left outside Bible text, no overflowing buttons. NOT tested: every error message, real phone.
+- 2027-01-02 (Mira): **"Open output window" goes straight to the second screen** ("On 2nd screen" merged into it; Stage and "Choose
+  the screen" unchanged) + **"Close output window"** (top bar while connected, and in the Projector panel; goes to Standby, see below; works
+  after an app reload through liveChannel message `close`). `openOutputWindow`: for "main" without a picked screen, a remembered screen
+  = the app's own screen is skipped; window already on the projector → second press = fullscreen by capability delegation
+  (`postMessage(..., { delegate: "fullscreen" })`), no reload; wrong screen → closed and reopened there. Fullscreen on the FIRST press
+  is not possible without the AutomaticFullscreenAllowedForUrls policy: `window.open()` uses up the click. Tested: tsc + vite build +
+  Playwright with 2 virtual screens (17 checks). NOT tested: real projector, Edge, the policy, phone remote "open on laptop".
+- 2027-01-02 (Mira): Lineups — the whole saved-lineup card opens it ("Open" button removed; the name is the real button, its ::after
+  covers the card; "Save here" and Delete sit above it). The confirm before replacing the Schedule stays. `LineupsModal.tsx` only.
+  Tested: tsc + build + Playwright (1366 px + phone size; plan unlocked in the test copy only). NOT tested: a real Pro account.
+- 2027-01-02 (Mira): "Close output window" also takes the slide off air (Standby), so ON AIR does not stay on with nothing showing.
+  Exception: a Stage screen is open → stays live (musicians still see the slide). Closing the window with its own X does not change the
+  live state. `handleCloseOutput` in WorkflowCanvasSimulator.tsx. Tested: tsc + build + Playwright (2 virtual screens).

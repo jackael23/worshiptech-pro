@@ -17,6 +17,7 @@ export interface OutputToolsProps {
   tool: "projector" | "phone" | "style" | "theme";
   setTool: React.Dispatch<React.SetStateAction<"projector" | "phone" | "style" | "theme">>;
   handleOpenOutput: (secondScreen: boolean, kind?: OutputKind, pickKey?: string) => Promise<void>;
+  handleCloseOutput: () => void;
   outputCount: number;
   stageCount: number;
   handleListScreens: () => Promise<void>;
@@ -48,6 +49,7 @@ export const OutputTools: React.FC<OutputToolsProps> = ({
   tool,
   setTool,
   handleOpenOutput,
+  handleCloseOutput,
   outputCount,
   stageCount,
   handleListScreens,
@@ -89,14 +91,20 @@ export const OutputTools: React.FC<OutputToolsProps> = ({
     {tool === "projector" && (
       <div className="space-y-2">
         <div className="flex flex-wrap items-center gap-1.5">
-          <button onClick={() => handleOpenOutput(false)} className="btn btn-secondary" title="Open the LIVE screen in a separate window (for the projector)">
+          {/* 2027-01-02 (Mira): one button — goes straight to the second screen ("On 2nd screen" was merged in) */}
+          <button
+            onClick={() => handleOpenOutput(true)}
+            className="btn btn-secondary"
+            title={outputCount ? "Press again to make the projector window fullscreen" : "Open the LIVE screen on the projector (second screen)"}
+            data-testid="open-output"
+          >
             <MonitorUp className="h-3.5 w-3.5" />
             Open output window
           </button>
-          {canUseSecondScreen() && (
-            <button onClick={() => handleOpenOutput(true)} className="btn btn-ghost" title="Chrome/Edge: put it right on the second screen (asks for permission)">
-              <ScreenShare className="h-3.5 w-3.5" />
-              On 2nd screen
+          {outputCount > 0 && (
+            <button onClick={handleCloseOutput} className="btn btn-ghost" title="Close the window on the projector" data-testid="close-output">
+              <X className="h-3.5 w-3.5" />
+              Close output window
             </button>
           )}
         </div>

@@ -16,6 +16,7 @@ import {
   Type as TypeIcon,
   SwatchBook,
   Settings2,
+  X,
 } from "lucide-react";
 import {
   MediaTabType,
@@ -33,7 +34,7 @@ import { Passage } from "./BibleLibrary";
 import { SlideScreen } from "./SlideScreen";
 import { LiveMainScreen } from "./LiveScreen";
 import { StageView, loadStagePrefs, STAGE_PREFS_KEY, StagePrefs } from "./StageScreen";
-import { openOutputWindow, listScreens, ScreenChoice, OutputKind } from "../lib/liveChannel";
+import { openOutputWindow, closeOutputWindows, listScreens, ScreenChoice, OutputKind } from "../lib/liveChannel";
 import type { StoredPresentation } from "../lib/presentationStore";
 import { useRemoteHost, scheduleForRemote, remoteSlideText, tinyPicture, backgroundIdOf, RemoteCmd, RemoteBackground } from "../lib/remoteLink";
 import type { SlideLook, SlideLookChange } from "./SlideEditDialog";
@@ -337,6 +338,7 @@ export const WorkflowCanvasSimulator: React.FC<WorkflowCanvasSimulatorProps> = (
       const stageMsg: Record<typeof r, { text: string; tone: "ok" | "warn" }> = {
         opened: { text: "The Stage screen is open. Drag it to the musicians' TV, then click it or press Enter for fullscreen.", tone: "ok" },
         "second-screen": { text: "The Stage screen is on the chosen screen. If it is not fullscreen yet, click it or press Enter.", tone: "ok" },
+        fullscreen: { text: "The Stage screen is fullscreen.", tone: "ok" },
         "no-second-screen": { text: "No other screen was found, so the Stage screen opened here. Connect the TV and try again.", tone: "warn" },
         denied: { text: "'Window management' was not allowed, so it opened here. Drag it to the TV, then click it or press Enter for fullscreen.", tone: "warn" },
         blocked: { text: "The browser blocked the new window. Press the button again (or allow pop-ups for this site).", tone: "warn" },
@@ -346,12 +348,24 @@ export const WorkflowCanvasSimulator: React.FC<WorkflowCanvasSimulatorProps> = (
     }
     const msg: Record<typeof r, { text: string; tone: "ok" | "warn" }> = {
       opened: { text: "The output window is open. Drag it to the projector, then click it or press Enter for fullscreen.", tone: "ok" },
-      "second-screen": { text: "The output is on the second screen. If it is not fullscreen yet, press Enter (or click the projector screen).", tone: "ok" },
+      "second-screen": { text: "The output is on the second screen. If it is not fullscreen yet, press Enter, or press Open output window again.", tone: "ok" },
+      fullscreen: { text: "The output is fullscreen on the second screen.", tone: "ok" },
       "no-second-screen": { text: "No second screen was found, so it opened on this screen. Connect the projector and try again.", tone: "warn" },
       denied: { text: "'Window management' was not allowed, so it opened here. Drag it to the projector, then click it or press Enter for fullscreen.", tone: "warn" },
       blocked: { text: "The browser blocked the new window. Press the button again (or allow pop-ups for this site).", tone: "warn" },
     };
     setOutputNotice(msg[r]);
+  };
+  // 2027-01-02 (Mira, hiling ni Jack): close the projector window from the laptop and go to Standby, so ON AIR
+  // does not stay on with nothing showing. If a Stage screen is open, stay live: the musicians still see the slide.
+  const handleCloseOutput = () => {
+    closeOutputWindows("main");
+    if (stageCount > 0) {
+      setOutputNotice({ text: "The output window was closed. Still ON AIR because the Stage screen is open.", tone: "ok" });
+      return;
+    }
+    setLiveState((prev) => (prev.isLive ? { ...prev, isLive: false, activeScheduleItemId: null, currentSlideText: "", currentSlideLabel: "", nextSlideText: undefined } : prev));
+    setOutputNotice({ text: "The output window was closed and the live slide is off. Press Open output window, then GO LIVE, to show it again.", tone: "ok" });
   };
   useEffect(() => {
     if (!outputNotice) return;
@@ -1346,6 +1360,13 @@ export const WorkflowCanvasSimulator: React.FC<WorkflowCanvasSimulatorProps> = (
               Output connected{outputCount > 1 ? ` (${outputCount})` : ""}
             </span>
           )}
+          {/* 2027-01-02 (Mira): always in view while the projector window is open, away from GO LIVE */}
+          {outputCount > 0 && (
+            <button onClick={handleCloseOutput} className="btn btn-secondary h-7 px-2 text-xs" title="Close the window on the projector" data-testid="close-output-top">
+              <X className="h-3.5 w-3.5" />
+              Close output window
+            </button>
+          )}
           {remote.availability === "ready" && !remote.active && (
             <button
               onClick={() => remote.takeOver()}
@@ -1666,6 +1687,7 @@ export const WorkflowCanvasSimulator: React.FC<WorkflowCanvasSimulatorProps> = (
                   tool={tool}
                   setTool={setTool}
                   handleOpenOutput={handleOpenOutput}
+                  handleCloseOutput={handleCloseOutput}
                   outputCount={outputCount}
                   stageCount={stageCount}
                   handleListScreens={handleListScreens}

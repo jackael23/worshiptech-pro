@@ -4,6 +4,8 @@
  *  - Keeps the last slide if the app reloads or closes (never blanks the projector by itself).
  *  - Fullscreen: tries automatically on open (works only where the browser policy
  *    AutomaticFullscreenAllowedForUrls allows this site); otherwise one click or Enter.
+ *  - 2027-01-02 (Mira): pressing "Open output window" again in the app also makes it fullscreen, and
+ *    "Close output window" in the app closes it.
  *  - Cursor + small controls appear only when the mouse moves.
  *  - PgDn, ↑/↓, Ctrl+B/C/L pressed here are sent to the app.
  */
@@ -11,7 +13,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { Maximize2, Minimize2, Maximize } from "lucide-react";
 import type { LiveState } from "../types";
 import { LiveMainScreen, LIVE_TEXT_SCALE } from "./LiveScreen";
-import { openLiveChannel, isForwardedKey, LiveMessage, OUTPUT_PING_MS } from "../lib/liveChannel";
+import { openLiveChannel, isForwardedKey, LiveMessage, OUTPUT_PING_MS, OUTPUT_FULLSCREEN_MSG } from "../lib/liveChannel";
 
 export const OutputWindow: React.FC = () => {
   const [state, setState] = useState<LiveState | null>(null);
@@ -33,6 +35,8 @@ export const OutputWindow: React.FC = () => {
       } else if (m.type === "app-hello" && stateRef.current) {
         // the app reloaded: tell it what the projector is showing, so it can keep it
         ch?.post({ type: "frame-from-output", id, state: stateRef.current });
+      } else if (m.type === "close" && m.kind === "main") {
+        window.close();
       }
     });
     chRef.current = ch;
@@ -100,8 +104,16 @@ export const OutputWindow: React.FC = () => {
         enterFullscreen();
       }
     };
+    // 2027-01-02: the app passes its click's fullscreen permission with this message
+    const onAppMessage = (e: MessageEvent) => {
+      if (e.origin === location.origin && e.data === OUTPUT_FULLSCREEN_MSG) enterFullscreen();
+    };
     window.addEventListener("keydown", onEnter);
-    return () => window.removeEventListener("keydown", onEnter);
+    window.addEventListener("message", onAppMessage);
+    return () => {
+      window.removeEventListener("keydown", onEnter);
+      window.removeEventListener("message", onAppMessage);
+    };
   }, []);
 
   return (

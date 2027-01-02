@@ -5,7 +5,7 @@
  */
 import React, { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { CalendarDays, FolderOpen, Lock, Save, Trash2, X } from "lucide-react";
+import { CalendarDays, Lock, Save, Trash2, X } from "lucide-react";
 import type { ScheduleItem } from "../types";
 import type { AuthState } from "../lib/auth";
 import { openAccount } from "../lib/auth";
@@ -174,10 +174,22 @@ export const LineupsModal: React.FC<Props> = ({ allowed, auth, items, isLive, on
               ) : (
                 <ul className="space-y-1.5" data-testid="lineup-list">
                   {list.map((m) => (
-                    <li key={m.id} className={`rounded-lg border p-2.5 ${m.id === currentId ? "border-accent bg-surface-2" : "border-line"}`} data-testid="lineup-row">
+                    // 2027-01-02 (Mira, hiling ni Jack): the whole card opens the lineup. The name is the real button (keyboard /
+                    // screen readers) and its ::after covers the card; Delete and "Save here" sit above it (z-10).
+                    <li key={m.id} className={`relative rounded-lg border p-2.5 transition-colors hover:border-accent hover:bg-surface-3 ${m.id === currentId ? "border-accent bg-surface-2" : "border-line"}`} data-testid="lineup-row">
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
-                          <div className="truncate text-sm font-semibold text-fg">{m.name}</div>
+                          <button
+                            type="button"
+                            onClick={() => open(m)}
+                            disabled={busy}
+                            className="block w-full cursor-pointer text-left text-sm font-semibold text-fg outline-none after:absolute after:inset-0 after:rounded-lg focus-visible:after:ring-2 focus-visible:after:ring-accent"
+                            title="Open this lineup"
+                            aria-label={`Open ${m.name}`}
+                            data-testid="lineup-open"
+                          >
+                            <span className="block truncate">{m.name}</span>
+                          </button>
                           <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-fg-subtle">
                             <span className="inline-flex items-center gap-1">
                               <CalendarDays className="h-3 w-3" />
@@ -189,15 +201,12 @@ export const LineupsModal: React.FC<Props> = ({ allowed, auth, items, isLive, on
                             {m.id === currentId && <span className="text-accent-text">open now</span>}
                           </div>
                         </div>
-                        <button type="button" onClick={() => remove(m)} disabled={busy} className="btn btn-ghost btn-icon shrink-0" title="Delete the lineup" aria-label={`Delete ${m.name}`}>
+                        <button type="button" onClick={() => remove(m)} disabled={busy} className="btn btn-ghost btn-icon relative z-10 shrink-0" title="Delete the lineup" aria-label={`Delete ${m.name}`}>
                           <Trash2 className="h-4 w-4" />
                         </button>
                       </div>
                       <div className="mt-2 flex flex-wrap gap-1.5">
-                        <button type="button" onClick={() => open(m)} disabled={busy} className="btn btn-secondary btn-sm" data-testid="lineup-open">
-                          <FolderOpen className="h-3.5 w-3.5" /> Open
-                        </button>
-                        <button type="button" onClick={() => save(m)} disabled={busy} className="btn btn-ghost btn-sm" title="Replace its contents with the current Schedule" data-testid="lineup-overwrite">
+                        <button type="button" onClick={() => save(m)} disabled={busy} className="btn btn-ghost btn-sm relative z-10" title="Replace its contents with the current Schedule" data-testid="lineup-overwrite">
                           <Save className="h-3.5 w-3.5" /> Save here
                         </button>
                       </div>

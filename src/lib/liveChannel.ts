@@ -25,6 +25,8 @@ export type LiveMessage =
   | { type: "ping"; id: string; kind?: OutputKind }
   | { type: "bye"; id: string }
   | { type: "frame-from-output"; id: string; state: LiveState }
+  /** 2027-01-02: app → output: close yourself (the "Close output window" button). */
+  | { type: "close"; kind: OutputKind }
   /** Keys pressed while the output window has focus (PgDn, ↑/↓, Ctrl+B/C/L) — run in the app. */
   | { type: "key"; key: string; ctrlKey: boolean };
 
@@ -121,30 +123,82 @@ export async function listScreens(): Promise<ScreenChoice[] | "denied" | "unsupp
   }
 }
 
+// 2027-01-02 (Mira): the projector window opened from this page (lost after a reload; then it is reopened by name).
+let mainWindow: Window | null = null;
+
+/** window.postMessage payload: "go fullscreen" (sent with the click's permission, see requestOutputFullscreen). */
+export const OUTPUT_FULLSCREEN_MSG = "wtp-output-fullscreen";
+
+/** True when the middle of window w is on screen s. */
+function isOnScreen(w: Window, s: ScreenDetailed): boolean {
+  const x = w.screenX + w.outerWidth / 2;
+  const y = w.screenY + w.outerHeight / 2;
+  const left = s.left ?? s.availLeft;
+  const top = s.top ?? s.availTop;
+  return x >= left && x < left + (s.width ?? s.availWidth) && y >= top && y < top + (s.height ?? s.availHeight);
+}
+
+/**
+ * 2027-01-02: hands this click's fullscreen permission to an output window that is already open
+ * (Chrome / Edge capability delegation). It can't be done by the click that opens the window:
+ * window.open() uses that click up, so the browser refuses. False = not allowed, nothing was sent.
+ */
+function requestOutputFullscreen(w: Window): boolean {
+  try {
+    w.postMessage(OUTPUT_FULLSCREEN_MSG, { targetOrigin: location.origin, delegate: "fullscreen" } as WindowPostMessageOptions);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** 2027-01-02: closes every open output window of this kind (also one opened before the app was reloaded). */
+export function closeOutputWindows(kind: OutputKind) {
+  const ch = openLiveChannel(() => undefined);
+  ch?.post({ type: "close", kind });
+  ch?.close();
+  if (kind === "main") {
+    mainWindow?.close();
+    mainWindow = null;
+  }
+}
+
 /**
  * Opens (or focuses) an output window (projector or Stage screen).
  * secondScreen=true: asks for the "window management" permission and places the window on another screen:
  *   the one picked for this kind before (screenKey, or the remembered one), else a screen that the other kind
  *   isn't using, else any screen other than this one. A picked screen is remembered for next time.
+ * 2027-01-02: for the projector ("main") without a picked screen, a remembered screen that is the app's own
+ *   screen is skipped when another one is connected, and if the window is already on the projector it goes
+ *   fullscreen instead of reloading; if it is on the wrong screen it is closed and opened on the projector.
  * Returns what happened, for a short notice in the UI.
  */
 export async function openOutputWindow(
   secondScreen: boolean,
   kind: OutputKind = "main",
   pickKey?: string,
-): Promise<"opened" | "second-screen" | "no-second-screen" | "denied" | "blocked"> {
+): Promise<"opened" | "second-screen" | "fullscreen" | "no-second-screen" | "denied" | "blocked"> {
   let features = "popup,width=960,height=540,left=80,top=80";
   let result: "opened" | "second-screen" | "no-second-screen" | "denied" = "opened";
   if (secondScreen && canUseSecondScreen()) {
     try {
       const details = await getDetails();
       const others = details.screens.filter((s) => s !== details.currentScreen);
-      const wanted = pickKey ?? loadScreenChoice(kind);
+      const auto = kind === "main" && !pickKey;
+      const remembered = loadScreenChoice(kind);
+      const wanted = pickKey ?? (auto && others.length > 0 && remembered === screenKey(details.currentScreen) ? null : remembered);
       const otherKind = loadScreenChoice(kind === "main" ? "stage" : "main");
       const target =
         details.screens.find((s) => wanted && screenKey(s) === wanted) ??
         others.find((s) => screenKey(s) !== otherKind) ??
         others[0];
+      if (auto && target && target !== details.currentScreen && mainWindow && !mainWindow.closed) {
+        if (!isOnScreen(mainWindow, target)) mainWindow.close();
+        else if (requestOutputFullscreen(mainWindow)) {
+          mainWindow.focus();
+          return "fullscreen";
+        }
+      }
       if (target) {
         features = `popup,left=${target.availLeft},top=${target.availTop},width=${target.availWidth},height=${target.availHeight}`;
         result = "second-screen";
@@ -156,6 +210,7 @@ export async function openOutputWindow(
   }
   const w = window.open(OUTPUT_URL(kind), WINDOW_NAME(kind), features);
   if (!w) return "blocked";
+  if (kind === "main") mainWindow = w;
   w.focus();
   return result;
 }

@@ -250,16 +250,18 @@ _Source: [Official support](${HOTKEYS_SOURCE_URL}). For v6 / v2009, check the He
 
 1. Ikabit ang projector at i-**Extend** ang display ng Windows (Win + P → *Extend*).
 2. Sa **Output**, pindutin ang **Projector** → **Open output window**.
-   - Sa Chrome/Edge: **On 2nd screen** para diretso sa projector (hihingi ng permiso).
-3. I-drag ang window sa projector, tapos i-click para mag-fullscreen.
+   - Sa Chrome/Edge, diretso ito sa projector (hihingi ng permiso sa unang beses). Sa ibang browser, i-drag ang window sa projector.
+3. Kung hindi pa fullscreen, pindutin ang Enter o pindutin ulit ang **Open output window**.
+4. Para isara, pindutin ang **Close output window**.
 
 _Berdeng tuldok sa **Projector** = nakakonekta na._`,
     en: `**How to show it on the projector:**
 
 1. Connect the projector and set Windows to **Extend** (Win + P → *Extend*).
 2. In **Output**, press **Projector** → **Open output window**.
-   - In Chrome/Edge: **On 2nd screen** sends it straight to the projector (asks permission).
-3. Drag the window to the projector, then click it for fullscreen.
+   - In Chrome/Edge it goes straight to the projector (asks permission the first time). In other browsers, drag the window to the projector.
+3. If it is not fullscreen yet, press Enter or press **Open output window** again.
+4. To close it, press **Close output window**.
 
 _Green dot on **Projector** = connected._`,
   },
